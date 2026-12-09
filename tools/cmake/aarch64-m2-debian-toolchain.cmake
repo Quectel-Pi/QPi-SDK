@@ -3,7 +3,7 @@ set(CMAKE_SYSTEM_PROCESSOR aarch64)
 
 get_filename_component(TOOLS_DIR "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 get_filename_component(ROOT_DIR "${TOOLS_DIR}/.." ABSOLUTE)
-set(SYSROOT "${ROOT_DIR}/prebuilds/sysroot")
+set(SYSROOT "${ROOT_DIR}/tools/sysroot")
 
 # --- M2 Debian 应用工具链自动检测 (与 build.sh / environment-setup.sh 一致) ---
 # M2 Debian = RK_DEBIAN_TRIXIE=y, rootfs.img 为 Debian trixie (glibc 2.41)。

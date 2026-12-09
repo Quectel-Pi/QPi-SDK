@@ -1,11 +1,11 @@
 #!/bin/bash
 
 # Quectel M2 交叉编译环境
-# 目录结构: tools/ ../prebuilds/sysroot ../toolchains ../kernel
+# 目录结构: tools/sysroot/ ../toolchains/ ../kernel/
 TOOLS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$TOOLS_DIR/.." && pwd)"
 
-export SYSROOT="$ROOT_DIR/prebuilds/sysroot"
+export SYSROOT="$ROOT_DIR/tools/sysroot"
 
 # --- M2 Debian 应用工具链自动检测 (与 build.sh 一致) ---
 # M2 Debian defconfig 使用 RK_DEBIAN_TRIXIE=y, rootfs.img 为 Debian trixie

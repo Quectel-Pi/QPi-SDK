@@ -22,7 +22,7 @@ export TOPDIR="$QPI_SDK_TOPDIR"
 # ---------------------------------------------------------------------------
 # 应用交叉编译环境变量
 # ---------------------------------------------------------------------------
-export SYSROOT="$QPI_SDK_TOPDIR/prebuilds/sysroot"
+export SYSROOT="$QPI_SDK_TOPDIR/tools/sysroot"
 export CMAKE_TOOLCHAIN_FILE="$QPI_SDK_TOPDIR/tools/cmake/aarch64-m2-debian-toolchain.cmake"
 export ARCH="arm64"
 
@@ -200,17 +200,61 @@ buildapp() {
     fi
 }
 
+# M2-Linux (Buildroot) 应用编译。单独子进程加载 Buildroot 工具链，避免污染
+# source build.sh 默认建立的 M2-Debian 环境。
+buildm2linuxapp() {
+    bash "$QPI_SDK_TOPDIR/tools/build-m2-linux-app.sh" "$@"
+}
+
+# M2-Linux 默认编译本仓库内核并打包，由 Kbuild 判定增量范围。
+buildm2linux() {
+    local action="${1:-build}"
+    case "$action" in
+        fetch|download) QPI_M2_LINUX_BASE_FIRMWARE="${QPI_M2_LINUX_BASE_FIRMWARE:-$QPI_SDK_TOPDIR/prebuilds/m2-linux-350V01-base}" bash "$QPI_SDK_TOPDIR/tools/fetch-m2-linux-firmware-base.sh" ;;
+        help|-h|--help)
+            echo "用法: buildm2linux [build]  # 本仓库内核增量编译并打包"
+            echo "      buildm2linux menuconfig|kernel-prepare|kernel-status"
+            echo "      buildm2linux kernel|kernel-all  # 仅编内核 / 编内核并打包"
+            echo "      buildm2linux fetch|prepare|status  # 固件基线管理"
+            echo "      buildm2linux rootfs  # 仅定制 rootfs 并打包（旧参数 all 仍兼容）"
+            echo "      buildm2linux --explain  # 只显示构建路径"
+            echo "固件 URL: https://developer.quectel.com/doc/files/m2-linux-base-img.zip"
+            echo "下载输入保存在 prebuilds/；最终固件输出平铺在 build/m2-linux/firmware/。"
+            echo "源码使用仓库 kernel/，输出位于 build/m2-linux/kernel/，不依赖个人 SDK 路径。"
+            ;;
+        build) bash "$QPI_SDK_TOPDIR/tools/build-m2-linux-kernel.sh" all ;;
+        --explain)
+            echo 'M2-Linux: 同步本仓库 kernel/ → 独立编译 Image/DTB/boot → 定制基线 rootfs → 打包。'
+            echo '源码副本及产物均在 build/m2-linux/，不会清理 Debian 的 kernel/ 构建文件。'
+            ;;
+        kernel-prepare) bash "$QPI_SDK_TOPDIR/tools/build-m2-linux-kernel.sh" prepare ;;
+        menuconfig) bash "$QPI_SDK_TOPDIR/tools/build-m2-linux-kernel.sh" menuconfig ;;
+        kernel-status) bash "$QPI_SDK_TOPDIR/tools/build-m2-linux-kernel.sh" status ;;
+        kernel-all) bash "$QPI_SDK_TOPDIR/tools/build-m2-linux-kernel.sh" all ;;
+        kernel) bash "$QPI_SDK_TOPDIR/tools/build-m2-linux-kernel.sh" kernel ;;
+        rootfs|prepare|check|status|all)
+            [[ "$action" != rootfs ]] || action=all
+            bash "$QPI_SDK_TOPDIR/tools/build-m2-linux-from-base.sh" "$action"
+            ;;
+        *)
+            echo "ERROR: 不支持的 M2-Linux 操作: $action" >&2
+            echo "本仓库仅支持应用编译、仓库内核编译及基线固件定制打包，不提供完整 Buildroot/U-Boot 源码构建。" >&2
+            echo "运行 buildm2linux help 查看可用操作。" >&2
+            return 2 ;;
+    esac
+}
+
 # ---------------------------------------------------------------------------
 # 内核 / 固件
 # ---------------------------------------------------------------------------
 
 # 一键配置构建环境:
 #   1. 系统构建依赖缺失时自动安装 (sudo 密码从 stdin 读: echo '<密码>' | buildenv)
-#   2. prebuilds/base_image 缺失时自动执行 fetch-base-image.sh 下载编译资源包 (~5GB) 并生成 sysroot
+#   2. prebuilds/base_image 缺失时自动执行 fetch-base-image.sh 下载编译资源包 (~5GB) 并在 tools/sysroot 生成 sysroot
 #   3. 最后执行 build-kernel / build-rootfs 环境校验
 buildenv() {
     local base_img="$QPI_SDK_TOPDIR/prebuilds/base_image"
-    local sysroot_dir="$QPI_SDK_TOPDIR/prebuilds/sysroot"
+    local sysroot_dir="$QPI_SDK_TOPDIR/tools/sysroot"
 
     echo "== [1/4] 检查 / 安装系统构建依赖 (sudo 密码从 stdin 读取) =="
     "$QPI_SDK_TOPDIR/tools/setup-deps.sh" install || {
@@ -315,13 +359,18 @@ buildhelp() {
     echo "  ── 应用开发 (App) ──"
     echo "    newapp <名称> [模板]   从模板创建应用 (默认模板 hello)"
     echo "    buildapp <目录>        交叉编译应用 (自动识别 Makefile/CMake)"
+    echo "    buildm2linuxapp <目录> 使用 M2-Linux/Buildroot SDK 编译应用"
+    echo "    buildm2linux           Linux 内核/DTB + rootfs 定制 + update.img"
+    echo "    buildm2linux rootfs    仅定制 rootfs 并打包 (兼容旧参数 all)"
+    echo "    buildm2linux kernel-all 增量编译内核/DTB + 复用 350V01 rootfs 快速打包"
+    echo "    buildm2linux menuconfig 修改本仓库 M2-Linux 专用内核配置"
     echo ""
-    echo "  ── 内核 / 固件 ──"
+    echo "  ── Debian 内核 / 固件（既有流程） ──"
     echo "    buildenv / setenv      一键配置构建环境 (依赖补齐/底包下载/校验)"
     echo "    buildkernel            编译内核"
     echo "    buildboot              生成 FIT boot.img"
     echo "    buildoverlays          编译设备树 overlays"
-    echo "    buildrootfs            应用 overlay/ 到 rootfs 工作副本"
+    echo "    buildrootfs            应用 overlay/overlay-debian/ 到 rootfs 工作副本"
     echo "    buildall               完整打包 update.img"
     echo "    buildpack              只打包 (不编内核, 秒级出 update.img)"
     echo ""
@@ -347,6 +396,8 @@ else
     case "$cmd" in
         newapp|new) newapp "$@" ;;
         app|buildapp) buildapp "$@" ;;
+        m2linuxapp|buildm2linuxapp) buildm2linuxapp "$@" ;;
+        m2linux|buildm2linux) buildm2linux "$@" ;;
         setenv|buildenv) buildenv "$@" ;;
         # 兼容旧用法: 仅检查环境 (无副作用; 完整配置请用 buildenv/setenv)
         check|buildcheck)

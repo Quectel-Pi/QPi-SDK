@@ -11,12 +11,23 @@ metadata:
 
 > 用当前一级目录 SDK 脚本完成 M2 的 app / kernel / overlays / 固件构建。
 
+## 先区分系统（禁止混用）
+
+- 下文原 `buildapp/buildkernel/buildall/buildmenuconfig` 和 `tools/build-kernel.sh` 均为 **Debian 既有流程**，不要为增加 Linux 支持改动 Debian 配置/模板/内核产物。
+- **M2-Linux / Buildroot** 三类入口：`buildm2linuxapp <目录>`；`buildm2linux menuconfig` / `buildm2linux kernel`；`buildm2linux fetch` / `buildm2linux rootfs`。`buildm2linux` 为内核+配套模块+rootfs组合打包；旧参数 `all` 仅等价 `rootfs`。
+- Linux 使用显式安装的二进制应用 SDK，不默认查找个人目录；不提供完整 Buildroot/U-Boot/loader/recovery 源码构建，不恢复已删除的 `source-*` 功能。
+- Linux 同步本仓库实时内核源码到 `build/m2-linux/kernel/` 后编译，包含未提交源码修改，排除 Debian 树内产物；不要清理或移动原 kernel 配置，不要在 build 内修改源码。
+- Linux 文件覆盖为 `overlay/overlay-linux/`，下载输入为 `prebuilds/m2-linux-350V01-base/`，最终应用为 `build/m2-linux/app_demo/`，固件为 `build/m2-linux/firmware/`，均与 Debian 分开。
+- 修改内核后配套模块必须进入 rootfs；仅刷 boot 不能证明 Wi-Fi 等模块兼容。主机编译通过不等于上板验证通过。三类命令与验收详见 `docs/m2-linux-app-sdk/commands.md`；主机回归为 `bash tests/m2-linux-regression.sh`。
+
 ## 关键路径
 
 ```
 ai_sdk/
 ├── kernel/                  # 内核源码
-├── overlay/                 # rootfs 文件覆盖 + 设备树 overlay 源码
+├── overlay/                 # 按系统分开的输入覆盖目录
+│   ├── overlay-debian/      # Debian rootfs 文件覆盖 + 设备树 overlay 源码
+│   └── overlay-linux/       # M2-Linux rootfs 文件覆盖
 ├── prebuilds/               # 底包和 sysroot
 ├── toolchains/              # aarch64 工具链
 └── tools/                   # ★ 构建脚本
@@ -41,8 +52,8 @@ ai_sdk/
 2. **按用户需求编译**：
    - app：`source build.sh` 后在 app 工程内 `make` 或 `cmake -DCMAKE_TOOLCHAIN_FILE=$CMAKE_TOOLCHAIN_FILE`
    - kernel：`./tools/build-kernel.sh kernel`（保留用户定制 .config；`FORCE_DEFCONFIG=1` 强制重置）
-   - overlays：`./tools/build-kernel.sh overlays`（`overlay/*.dts` → `.dtbo`，打包时写入 rootfs `/boot/overlays/`）
-   - rootfs：`./tools/build-rootfs.sh apply`（`overlay/` 文件覆盖写入工作副本）
+   - overlays：`./tools/build-kernel.sh overlays`（`overlay/overlay-debian/*.dts` → `.dtbo`，打包时写入 rootfs `/boot/overlays/`）
+   - rootfs：`./tools/build-rootfs.sh apply`（`overlay/overlay-debian/` 文件覆盖写入工作副本）
    - firmware：`./tools/build-kernel.sh all`（完整流程，产物在 `build/result/`）
 3. **产物位置**：
    - app：由 app 工程自身 Makefile/CMake 输出
@@ -62,6 +73,6 @@ ai_sdk/
 
 - **交叉编译环境**：app 工程先 `source build.sh`，CMake 工程使用 `$CMAKE_TOOLCHAIN_FILE`
 - **rootfs 不污染底包**：写入始终发生在 `build/` 工作副本，`prebuilds/base_image/rootfs.img` 只作为输入
-- **overlays**：内建 i2c3/i2c7/spi1/uart1 disable + can0-enable；SDK 的 pwm2-disable 从 `overlay/*.dts` 编译，共 6 个。
+- **overlays**：内建 i2c3/i2c7/spi1/uart1 disable + can0-enable；SDK 的 pwm2-disable 从 `overlay/overlay-debian/*.dts` 编译，共 6 个。
 - **模块配套**：AIC8800 唯一驱动源码位于 kernel/drivers/net/wireless/aic8800；kernel/all 及 pack 都从该内核树构建三个 .ko。external/rkwifibt 仅保留配套固件，打包时写入 rootfs 工作副本并回读校验。
 - **提交范围**：`prebuilds/` 和 `demo/` 全部忽略，不暂存、不提交；提交必须另行取得确认。

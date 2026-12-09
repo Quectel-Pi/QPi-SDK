@@ -153,7 +153,7 @@ cat /sys/class/drm/card0-*/status
   `display/rk3576-hdmi-m2.dtsi`
 - 40Pin 复用 overlay：内核内建 `rk3576-quectel-pi-m2-{i2c3,i2c7,spi1,uart1}-disable.dts` 与
   `-can0-enable.dts`（`kernel/arch/arm64/boot/dts/rockchip/`）；SDK 自有
-  `overlay/rk3576-quectel-pi-m2-pwm2-disable.dts`。由 `tools/build-kernel.sh kernel|overlays` 编成 dtbo，
+  `overlay/overlay-debian/rk3576-quectel-pi-m2-pwm2-disable.dts`。由 `tools/build-kernel.sh kernel|overlays` 编成 dtbo，
   打包写入 rootfs `/boot/overlays/`
 - 内核配置片段：`kernel/arch/arm64/configs/quectel-{container,exfat,mhi-wwan,joystick,m2-overlay,overlays,pwm-fan}.config`；
   生效清单在 `tools/build-kernel.sh` 的 `KERNEL_FRAGMENTS`（本仓库没有 defconfig，片段清单只在这份脚本）

@@ -4,12 +4,12 @@
 # ============================================================================
 # 背景: prebuilds/base_image 对应 Quectel 官方发布的"Quectel_Pi_M2编译资源包"
 #       (zip, 内含 rootfs.img / update.img / parameter.txt 等)。
-#       prebuilds/sysroot 则是从 base_image/rootfs.img 解出的应用编译 sysroot。
+#       tools/sysroot 则是从 base_image/rootfs.img 解出的应用编译 sysroot。
 #
-# 本脚本整套流程 (全部发生在 prebuilds/ 目录下):
+# 本脚本下载的固件保存在 prebuilds/；提取出的工具链 sysroot 保存在 tools/：
 #   1. 下载 Quectel_Pi_M2编译资源包.zip
 #   2. 解压并整理为 prebuilds/base_image/
-#   3. 调用 tools/extract-sysroot.sh 从 rootfs.img 生成 prebuilds/sysroot/
+#   3. 调用 tools/extract-sysroot.sh 从 rootfs.img 生成 tools/sysroot/
 #
 # 用法:
 #   ./tools/fetch-base-image.sh                        # 使用默认官方下载地址

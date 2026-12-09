@@ -33,10 +33,10 @@ qpi-config {i2c3|i2c7|spi1|uart1} {enable|disable}
 |---|---|---|
 | i2c3 / i2c7 / spi1 / uart1 | `kernel/arch/arm64/boot/dts/rockchip/rk3576-quectel-pi-m2-<feature>-disable.dts` | 内核内建（该目录 `Makefile` 的 `dtb-+=` 列表），`./tools/build-kernel.sh kernel` |
 | can0 | `kernel/arch/arm64/boot/dts/rockchip/rk3576-quectel-pi-m2-can0-enable.dts`（默认不启用，见 §3） | 同上 |
-| pwm2 | `overlay/rk3576-quectel-pi-m2-pwm2-disable.dts`（SDK 自有副本，上游已把该文件改名为 can0-enable） | `./tools/build-kernel.sh overlays` |
+| pwm2 | `overlay/overlay-debian/rk3576-quectel-pi-m2-pwm2-disable.dts`（SDK 自有副本，上游已把该文件改名为 can0-enable） | `./tools/build-kernel.sh overlays` |
 
 编好的 dtbo 由 `build-kernel.sh` 的 `build_overlays` 收集，本 SDK 产出并打包进 rootfs `/boot/overlays/`
-**6 个**：`pwm2-disable`（来自 `overlay/*.dts`）+ `i2c3/i2c7/spi1/uart1/can0-enable`（来自内核
+**6 个**：`pwm2-disable`（来自 `overlay/overlay-debian/*.dts`）+ `i2c3/i2c7/spi1/uart1/can0-enable`（来自内核
 `Makefile` 声明的 M2 条目；同文件里的 2 个 `smarc-*` 不会被打包）。
 板上实测在 `/usr/share/qpi-config/overlays/`，同样是 6 个但组成不同：
 `i2c3/i2c7/spi1/uart1/can0-enable/usb0-host`（**没有** `pwm2-disable`）。

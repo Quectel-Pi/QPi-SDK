@@ -5,11 +5,18 @@ __pycache__/
 # 本地资源及演示项目不随 SDK 提交
 /prebuilds/
 /demo/
+/sources/
+/tools/m2-linux-sdk/
+/tools/.m2-linux-sdk.*/
+/tools/*sdk-buildroot.tar.gz
+/tools/sysroot/
 
 # 构建产物
 /build/
 docs/examples/**/build/
+docs/examples/**/build-m2-linux/
 projects/**/build/
+projects/**/build-m2-linux/
 kernel/.config
 kernel/.config.old
 kernel/boot.img

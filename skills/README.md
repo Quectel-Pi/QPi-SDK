@@ -43,15 +43,15 @@
 
 ### ★ 读这份库之前：本仓库的路径与入口
 
-板级事实一律以本仓库的 `kernel/` + `tools/` + `overlay/` 为准：
+板级事实一律以本仓库的 `kernel/` + `tools/` + `overlay/overlay-debian/` + `overlay/overlay-linux/` 为准：
 
 | 要用的东西 | 本仓库位置 |
 |---|---|
 | 内核源码、板级 DTS、内核配置片段 | `kernel/`（`arch/arm64/boot/dts/rockchip/`、`arch/arm64/configs/`） |
 | 构建入口 | `build.sh`（可直接 `./build.sh kernel`）+ `tools/build-kernel.sh` / `tools/build-rootfs.sh` |
 | 内核配置片段清单 | `tools/build-kernel.sh` 的 `KERNEL_FRAGMENTS`；本仓库没有 defconfig |
-| rootfs 文件覆盖 | `overlay/`（目录结构即 rootfs 路径） |
-| 设备树 overlay | 内核内建 `kernel/arch/arm64/boot/dts/rockchip/*-disable.dts`、`-can0-enable.dts`；SDK 自有 `overlay/*.dts` |
+| rootfs 文件覆盖 | Debian：`overlay/overlay-debian/`；M2-Linux：`overlay/overlay-linux/`（目录结构即 rootfs 路径） |
+| 设备树 overlay | 内核内建 `kernel/arch/arm64/boot/dts/rockchip/*-disable.dts`、`-can0-enable.dts`；SDK 自有 `overlay/overlay-debian/*.dts` |
 | 烧录工具 | `tools/flash/{linux,mac,windows}/upgrade_tool`（rockusb） |
 | dtbo 产物 | 打包写入 rootfs `/boot/overlays/`；板上实测在 `/usr/share/qpi-config/overlays/` |
 | 板级工具（板上） | `/usr/sbin/qpi-config`、`/usr/bin/qpi-test`、`/usr/bin/bt-tty`、`/usr/bin/port_bridge` |

@@ -15,8 +15,9 @@ metadata:
 
 ```
 ai_sdk/
-├── overlay/                     # ★ 自定义 overlay 放这里 (.dts)
-│   └── example-overlay.dts      #   示例节点
+├── overlay/
+│   └── overlay-debian/          # ★ Debian 自定义 overlay 放这里 (.dts)
+│       └── example-overlay.dts  #   示例节点
 └── build/overlays/              # 编译产物 (.dtbo)
 ```
 
@@ -32,10 +33,10 @@ ai_sdk/
 
 ## 工作流程
 
-SDK 另从 `overlay/rk3576-quectel-pi-m2-pwm2-disable.dts` 编译 PWM2 禁用 overlay，
+SDK 另从 `overlay/overlay-debian/rk3576-quectel-pi-m2-pwm2-disable.dts` 编译 PWM2 禁用 overlay，
 不再依赖上游内建列表；共发布 6 个。打包只接收当前 Makefile 声明的内建产物。
 
-1. **写 overlay**：在 `overlay/` 新建 `<name>.dts`
+1. **写 overlay**：在 `overlay/overlay-debian/` 新建 `<name>.dts`
 
 ```dts
 /dts-v1/;
