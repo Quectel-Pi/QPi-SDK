@@ -4,8 +4,11 @@
 # ============================================================
 
 # 交叉编译器 (由 environment-setup.sh 提供, 找不到时使用下方默认值)
-CC      ?= aarch64-none-linux-gnu-gcc
-SYSROOT ?= ../../../prebuilds/sysroot
+ifeq ($(origin CC),default)
+CC      := aarch64-linux-gnu-gcc
+endif
+CC      ?= aarch64-linux-gnu-gcc
+SYSROOT ?= ../../prebuilds/debian-sysroot
 
 CFLAGS  ?= --sysroot=$(SYSROOT) \
            -I$(SYSROOT)/usr/include -I$(SYSROOT)/usr/include/aarch64-linux-gnu \
@@ -18,13 +21,16 @@ LDFLAGS ?= --sysroot=$(SYSROOT) \
 LIBS    ?=
 
 TARGET = hello_demo
+OUT_DIR ?= .
+OUTPUT = $(OUT_DIR)/$(TARGET)
 
-all: $(TARGET)
+all: $(OUTPUT)
 
-$(TARGET): main.c
+$(OUTPUT): main.c
+	mkdir -p $(OUT_DIR)
 	$(CC) $(CFLAGS) $< -o $@ $(LDFLAGS) $(LIBS)
 
 clean:
-	rm -f $(TARGET)
+	rm -f $(OUTPUT)
 
 .PHONY: all clean

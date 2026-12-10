@@ -73,7 +73,7 @@ qpi-config usb0 host
 
 - overlay 源文件：`kernel/arch/arm64/boot/dts/rockchip/rk3576-quectel-pi-m2-usb0-host.dts`
   （只做一件事：`target-path = "/usb@23000000"` 下 `dr_mode = "host"`）。
-- ⚠️ **本仓库的打包链不产出这个 dtbo**：`tools/build-kernel.sh` 只编 `overlay/*.dts` 和内核
+- ⚠️ **本仓库的打包链不产出这个 dtbo**：`tools/build-kernel.sh` 只编 `overlay/overlay-debian/*.dts` 和内核
   `Makefile` 里声明的 M2 内建 overlay（i2c3/i2c7/spi1/uart1/can0-enable 共 5 个；Makefile 里另有两个
   `smarc-*` 条目，被 `build_overlays` 的 M2 正则过滤掉），`usb0-host` 不在其中；
   板上实测该 dtbo 在 `/usr/share/qpi-config/overlays/rk3576-quectel-pi-m2-usb0-host.dtbo`。

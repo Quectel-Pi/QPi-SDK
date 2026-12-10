@@ -1,104 +1,60 @@
-# Quectel M2 SDK Skills（AI 技能包）
+# Quectel PI M2 SDK 技能库
 
-本目录为 Quectel M2 SDK 配套的 **AI 技能**（SKILL.md），供 AI 助手（VS Code Copilot / Claude Code 等）按需加载，覆盖 SDK 全生命周期操作。
+**39 个技能，保留一级标准目录，按职责分层、按需加载。**
+入口是 [qpi-sdk-index](qpi-sdk-index/SKILL.md)；“写一个 demo / 做一个应用”由
+[demo-design](demo-design/SKILL.md) 组合多个技能，不需要用户记住技能名称。
 
-## 技能列表
+## 如何从一句话走到工程
 
-### 一、SDK 操作类（sdk-*）
+> “做个摄像头录像 demo，同时录麦克风，存在 TF 卡，不要推流。”
 
-| 技能 | 用途 | 目录 |
-|------|------|------|
-| **sdk-build** | 编译 app / kernel / overlays / 完整固件 | `sdk-build/` |
-| **sdk-flash** | 烧录固件/分区 | `sdk-flash/` |
-| **sdk-overlays** | 设备树 overlay 编写/编译/打包 | `sdk-overlays/` |
-| **sdk-board-test** | 上板验证 / 冒烟测试 / ADB 部署 | `sdk-board-test/` |
+AI 应识别“视频采集＋音频采集＋复用/同步＋存储”，读取 camera/audio/storage 事实，
+组合 app-media/app-video/app-storage；排除推流和不必要的 AI 模型功能。
+再确认相机类型、系统、实际设备与开发依赖，生成工程、编译、部署并记录测试证据。
+关键词只是线索，还要处理否定、可选项、隐含依赖和需求变更。
 
-### 二、M2 板级外设类（15 份）
+参见 [编排流程](demo-design/SKILL.md) 和 [能力映射](demo-design/references/capabilities.json)。
 
-按外设分类，内容为 **M2 实际硬件事实**（板级 DTS 核对 + 上板实测校订，2026-10-10）。
-入口是 `peripherals-overview`，其余按外设进入。本 SDK 就是 M2 SDK，故目录直接用外设名，不再带板型前缀。
+## 分层目录
 
-| 技能 | 覆盖 | 目录 |
-|------|------|------|
-| **peripherals-overview** | ★入口：外设→器件→连接器→GPIO、电源使能矩阵、板卡标识 | `peripherals-overview/` |
-| **display** | MIPI-DSI 屏适配 + 触摸 + 原生 HDMI | `display/` |
-| **camera** | 双 MIPI-CSI（IMX219/IMX477/S5K3L6B/S5K3P9B）+ 产测二维码 | `camera/` |
-| **audio** | ES8389 codec + AW8010 功放 + 耳机检测 + HDMI/BT 音频 | `audio/` |
-| **usb** | USB0 OTG 3.1SS + CH634M HUB + 3×USB-A + Type-C(仅供电) | `usb/` |
-| **ethernet** | YT8531 + GMAC0 + 40Pin 第二路 RGMII1 | `ethernet/` |
-| **wireless** | FCS960K/AIC8800 SDIO Wi-Fi + BT UART4 + FCT 射频 | `wireless/` |
-| **storage** | eMMC/TF 卡(UHS-I，无热插拔)/exFAT/自动挂载/NVMe | `storage/` |
-| **pcie** | PCIe0：5G 模组 HAT（Quectel MHI）/ NVMe 二选一 | `pcie/` |
-| **rtc-keys** | AIP8563 RTC(@0x51) + PON/PWRKEY/VOL_UP/ADC 键 | `rtc-keys/` |
-| **fan-thermal** | PWM1 风扇（hwmon）+ thermal 温控 | `fan-thermal/` |
-| **led** | PWM0 板载指示灯（裸 PWM sysfs） | `led/` |
-| **40pin** | 40Pin 引脚表 + `qpi-config` 功能复用 + 扩展 | `40pin/` |
-| **power-pm** | 电源使能链 + S3 深睡唤醒 + 关机/重启 | `power-pm/` |
-| **debug-fct** | DBG 串口 + 下载模式 + ADB + AT 全集 + qpi-test/FCT | `debug-fct/` |
+以下是**逻辑分层**，不再物理套多层目录，以免破坏客户端对 name/SKILL.md 的发现。
 
-说明：
-
-- 分册之间的互引用写成 `<技能>/SKILL.md`，可直接点开。
-- 分册只引用本仓库里真实存在的文件/路径；板上的文件用绝对路径（`/usr/bin/...`）标注"板上"。
-
-### ★ 读这份库之前：本仓库的路径与入口
-
-板级事实一律以本仓库的 `kernel/` + `tools/` + `overlay/` 为准：
-
-| 要用的东西 | 本仓库位置 |
+| 层 | 技能 |
 |---|---|
-| 内核源码、板级 DTS、内核配置片段 | `kernel/`（`arch/arm64/boot/dts/rockchip/`、`arch/arm64/configs/`） |
-| 构建入口 | `build.sh`（可直接 `./build.sh kernel`）+ `tools/build-kernel.sh` / `tools/build-rootfs.sh` |
-| 内核配置片段清单 | `tools/build-kernel.sh` 的 `KERNEL_FRAGMENTS`；本仓库没有 defconfig |
-| rootfs 文件覆盖 | `overlay/`（目录结构即 rootfs 路径） |
-| 设备树 overlay | 内核内建 `kernel/arch/arm64/boot/dts/rockchip/*-disable.dts`、`-can0-enable.dts`；SDK 自有 `overlay/*.dts` |
-| 烧录工具 | `tools/flash/{linux,mac,windows}/upgrade_tool`（rockusb） |
-| dtbo 产物 | 打包写入 rootfs `/boot/overlays/`；板上实测在 `/usr/share/qpi-config/overlays/` |
-| 板级工具（板上） | `/usr/sbin/qpi-config`、`/usr/bin/qpi-test`、`/usr/bin/bt-tty`、`/usr/bin/port_bridge` |
+| 入口与准备 | [qpi-sdk-index](qpi-sdk-index/SKILL.md)、[demo-design](demo-design/SKILL.md)、[sdk-env](sdk-env/SKILL.md)、[sdk-dual-system](sdk-dual-system/SKILL.md) |
+| 构建部署 | [app-build](app-build/SKILL.md)、[sdk-build](sdk-build/SKILL.md)、[sdk-rootfs](sdk-rootfs/SKILL.md)、[sdk-devicetree](sdk-devicetree/SKILL.md)、[sdk-overlays](sdk-overlays/SKILL.md)、[sdk-flash](sdk-flash/SKILL.md)、[sdk-board-test](sdk-board-test/SKILL.md) |
+| 应用开发 | [app-gpio](app-gpio/SKILL.md)、[app-bus](app-bus/SKILL.md)、[app-media](app-media/SKILL.md)、[app-video](app-video/SKILL.md)、[app-ai](app-ai/SKILL.md)、[app-net](app-net/SKILL.md)、[app-storage](app-storage/SKILL.md)、[app-service](app-service/SKILL.md) |
+| 进阶与排障 | [kernel-driver](kernel-driver/SKILL.md)、[app-gui](app-gui/SKILL.md)、[performance](performance/SKILL.md)、[project-cookbook](project-cookbook/SKILL.md)、[troubleshoot](troubleshoot/SKILL.md) |
+| 硬件事实 | [peripherals-overview](peripherals-overview/SKILL.md)、[40pin](40pin/SKILL.md)、[audio](audio/SKILL.md)、[camera](camera/SKILL.md)、[display](display/SKILL.md)、[ethernet](ethernet/SKILL.md)、[fan-thermal](fan-thermal/SKILL.md)、[led](led/SKILL.md)、[pcie](pcie/SKILL.md)、[power-pm](power-pm/SKILL.md)、[rtc-keys](rtc-keys/SKILL.md)、[storage](storage/SKILL.md)、[usb](usb/SKILL.md)、[wireless](wireless/SKILL.md)、[debug-fct](debug-fct/SKILL.md) |
 
-上板实测在 Debian 13.7 / 内核 `6.1.118-rt36` 上完成（本 SDK 版本串见 `tools/VERSION.txt`）。
-**板载 dtb 的关键节点取值**：`/hdmi-sound` = `okay`、`/dp0-sound` = `disabled`、`/es8389-sound` = `okay`
-（从 boot 分区取出 dtb 用 `fdtget` 读得）。DTS 取这两个值后，`kernel/` 编出的
-`rk3576-quectel-pi-m2-linux.dtb` 与板载那份**逐字节相同**（302316 字节）。改完 DTS 可用
-`make ARCH=arm64 rockchip/rk3576-quectel-pi-m2-linux.dtb` + `fdtget` 复核。
+职责边界：入口只路由；demo-design 编排；app-* 讲开发工作流；外设分册保存硬件事实；
+sdk-* 负责构建/定制/部署。不要在每份文档重复引脚、设备编号和同一套教程。
 
-## 使用方式
+## 已有资产与能力边界
 
-`skills/` **不在 agent 的自动发现目录里**（Hermes 只认 `.hermes/skills/`、`.agents/skills/`），
-需要**显式读取对应分册**再动手：按上表或 `description` 里的关键词选中分册，
-读 `skills/<分册>/SKILL.md` 全文后照做。例如「编译固件」→ 读 `sdk-build/SKILL.md`；
-「烧录板子」→ `sdk-flash/SKILL.md`；「喇叭没声」→ `audio/SKILL.md`。
-不要凭分册标题猜用法，分册里写的是本仓库的实际命令与值。
+| 项目 | 当前状态 |
+|---|---|
+| 工程模板 | [docs/templates](../docs/templates) 共 12 个：camera、gpio、hello、i2c、network、nvme、pcie、pwm、rtc、serial、sysinfo、thread；不代表每个外设组合均已实测 |
+| 相机模板 | 是待适配参考；格式及彩色处理限制见 [app-media](app-media/SKILL.md)，不能承诺任意相机直接出正常彩照 |
+| 综合项目 | [project-cookbook](project-cookbook/SKILL.md) 为参考方案，不是六个完整可运行工程 |
+| RKNN / Qt / 媒体插件 | 运行库存在不等于头文件、模型、交叉 SDK 或插件齐全，须逐项确认 |
+| Debian rootfs | 普通新增文件可回读验证；现有文件替换、软链、持久删除的流水线限制见 [sdk-rootfs](sdk-rootfs/SKILL.md) |
+| 自动烧录 | [qpi-flash](../tools/flash/qpi-flash.sh) 仅整包、安全拒绝歧义设备，分区和备份暂不支持；模拟通过不等于实机通过 |
 
-## 与构建脚本的关系
+## AI 客户端接入
 
-```
-用户需求 ──→ AI 加载 Skill ──→ 调用 SDK 脚本 / 工具
-                                    │
-                    ┌───────────────┼───────────────┐
-                    ▼               ▼               ▼
-            tools/build-*.sh    烧录工具           adb
-             (编译/打包)        (烧录)             (上板验证)
-```
+源码统一在本目录；仓库提供 .agents/skills 和 .github/skills 指向它的相对软链。
+不同客户端的扫描位置、软链支持、重复目录去重与技能机制不同，**不保证任意 AI 自动调用**。
+当前会话发现成功也不能代替别人机器的检查。根入口见 [AGENTS.md](../AGENTS.md)。
 
-## 对齐《QPi 开发者罗盘》
+接入自检：检查软链目标是否随仓库一起交付 → 在客户端确认技能列表 → 发出路由用例，
+查看是否实际读取 demo-design 及对应分册。无技能机制时，让 AI 手动先读 AGENTS 和入口文件。
+不要复制维护两份技能源码，也不要为了工具接入额外调用外部模型 API。
 
-本文档的 Skill 层对应罗盘设计中的 AI Skill 能力：
+## 文档维护与验证
 
-| 罗盘 Skill | 本 SDK 对应 |
-|-----------|------------|
-| SDLC 编排器 | （多 skill 组合：build → flash → board-test） |
-| 需求评估 | （文档/模板查询） |
-| 驱动/系统适配 | `sdk-overlays`（外设启用/禁用） |
-| Bug 定位 | `sdk-build`（编译错误分析）+ 外设知识库 |
-| 上板验证 | `sdk-board-test` |
-| 竞品开源调研 | （非 SDK 范围） |
-
-## 新增 Skill 规范
-
-1. 创建目录 `skills/<skill-name>/SKILL.md`
-2. 前置 YAML frontmatter 必须包含：
-   - `name`：小写连字符命名，与目录名一致
-   - `description`：**关键词丰富**的触发描述（含中英文触发词）
-   - `metadata.version`：语义化版本
-3. 正文用「何时使用 → 工作流程 → 常见坑」结构
+- 每个技能一个一级目录和 SKILL.md；name 与目录名一致，description 描述触发与排除范围。
+- 正文写前提、执行、风险、证据与下一步；不强制凑“至少五个故障”或每个原理后硬塞命令。
+- 详细映射/案例放 references，真正可复用源码放 templates/scripts，引用实际存在资源。
+- 命令与硬件事实必须回源核实；版本历史记录要标时间，不当作当前设备固定编号。
+- 文档检查不能代替实际技能调用或设备功能验证，交付时须明确验证层次和未完成项。

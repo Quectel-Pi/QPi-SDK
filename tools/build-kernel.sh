@@ -8,7 +8,7 @@
 #   ./tools/build-kernel.sh        # 一键构建完整固件
 #   ./tools/build-kernel.sh kernel # 仅编译内核 (产物在 kernel/boot.img)
 #   ./tools/build-kernel.sh boot   # 仅生成 FIT boot.img
-#   ./tools/build-kernel.sh overlays # 仅编译设备树 overlays (overlay/*.dts)
+#   ./tools/build-kernel.sh overlays # 仅编译设备树 overlays (overlay/overlay-debian/*.dts)
 #   ./tools/build-kernel.sh clean  # 清理构建产物
 #
 # 产物:
@@ -360,19 +360,20 @@ assemble_image_dir() {
     fi
 
     # ------------------------------------------------------------------
-    # [新增] 应用层 overlay 文件 (overlay/ 下非 .dts/.dtbo/README 的文件)
-    #   如 overlay/etc/xxx.conf → /etc/xxx.conf; overlay/opt/app → /opt/app
+    # Debian 应用层 overlay；只扫描专属子目录，不能混入 Linux 文件。
+    #   如 overlay/overlay-debian/etc/xxx.conf → /etc/xxx.conf
     #   由 build-rootfs.sh apply 写入 rootfs 工作副本 (跳过 .dts/.dtbo/README)
     # ------------------------------------------------------------------
     local app_files=()
-    if [ -d "$ROOT_DIR/overlay" ]; then
+    local app_overlay="${OVERLAY_DIR:-$ROOT_DIR/overlay/overlay-debian}"
+    if [ -d "$app_overlay" ]; then
         while IFS= read -r f; do
-            local rel="${f#"$ROOT_DIR/overlay"/}"
+            local rel="${f#"$app_overlay"/}"
             case "$rel" in
                 README.md|*.dts|*.dtbo) continue ;;
             esac
             app_files+=("$f")
-        done < <(find "$ROOT_DIR/overlay" -type f 2>/dev/null | sort)
+        done < <(find "$app_overlay" -type f 2>/dev/null | sort)
     fi
 
     if [ "${#app_files[@]}" -gt 0 ]; then
@@ -387,7 +388,7 @@ assemble_image_dir() {
         cp --reflink=auto "$WORK_DIR/rootfs-overlay.img" rootfs.img
         log_ok "应用层 overlay 已写入 rootfs (底包未污染)"
     else
-        log_info "跳过应用层 overlay (overlay/ 下无应用文件, 仅有 .dts/.dtbo/README)"
+        log_info "跳过应用层 overlay ($app_overlay 下无应用文件, 仅有 .dts/.dtbo/README)"
     fi
 
     # 使用内核树中唯一的 AIC8800 源码构建的三个模块。
@@ -473,13 +474,13 @@ pack_update_img() {
 
 # ----------------------------------------------------------------------------
 # [3/5] 编译设备树 overlays
-#   来源: overlay/*.dts (一级目录) + kernel overlay 目录
+#   来源: overlay/overlay-debian/*.dts (一级目录) + kernel overlay 目录
 #   产物: build/result/overlays/*.dtbo (打包时写入 rootfs /boot/overlays/)
 # ----------------------------------------------------------------------------
 build_overlays() {
     log_info "[3/5] 编译设备树 overlays"
 
-    local SRC_DIR="$ROOT_DIR/overlay"
+    local SRC_DIR="$ROOT_DIR/overlay/overlay-debian"
     local KERNEL_OV_DIR="$KERNEL_DIR/arch/arm64/boot/dts/rockchip"
     # 独立输出目录 (不被 assemble_image_dir 的 rm -rf RESULT_DIR 影响)
     local OUT_DIR="$WORK_DIR/overlays"
@@ -488,7 +489,7 @@ build_overlays() {
 
     local n=0
 
-    # 1) overlay/ 下的 .dts
+    # 1) overlay/overlay-debian/ 下的 .dts
     if [ -d "$SRC_DIR" ]; then
         for dts in "$SRC_DIR"/*.dts; do
             [ -f "$dts" ] || continue
@@ -524,9 +525,27 @@ build_overlays() {
     fi
 
     if [ "$n" -eq 0 ]; then
-        log_warn "没有可编译的 overlays (overlay/*.dts 为空, 内核无 .dtbo 产物)"
+        log_warn "没有可编译的 overlays (overlay/overlay-debian/*.dts 为空, 内核无 .dtbo 产物)"
     else
         log_ok "overlays 编译完成: $OUT_DIR ($n 个 .dtbo)"
+    fi
+}
+
+cmd_config() {
+    local action="$1" tc frags
+    tc="$(find_toolchain)" || return 1
+    export ARCH=arm64
+    export CROSS_COMPILE="$tc/bin/aarch64-none-linux-gnu-"
+    export PATH="$tc/bin:$PATH"
+    cd "$KERNEL_DIR"
+    if [ "$action" = defconfig ]; then
+        frags="$(resolve_kernel_fragments)" || return 1
+        make "$DEFCONFIG" $frags || return 1
+        log_ok "默认配置已生成: kernel/.config（已覆盖原配置）"
+    else
+        [ -f .config ] || { log_err "缺少 kernel/.config，请先运行 builddefconfig"; return 1; }
+        make savedefconfig || return 1
+        log_ok "精简配置已导出: kernel/defconfig（不会自动替换板级 defconfig/fragments）"
     fi
 }
 
@@ -601,6 +620,9 @@ main() {
         menuconfig)
             cmd_menuconfig
             ;;
+        defconfig|savedefconfig)
+            cmd_config "$mode"
+            ;;
         kernel)
             local tc="$(find_toolchain)" || exit 1
             build_kernel "$tc"
@@ -635,7 +657,7 @@ main() {
             cmd_clean
             ;;
         *)
-            log_err "未知命令: $mode (支持: all | check | menuconfig | kernel | boot | overlays | pack | clean)"
+            log_err "未知命令: $mode (支持: all | check | menuconfig | defconfig | savedefconfig | kernel | boot | overlays | pack | clean)"
             exit 1
             ;;
     esac

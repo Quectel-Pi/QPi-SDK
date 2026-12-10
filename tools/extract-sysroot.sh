@@ -2,7 +2,7 @@
 # ============================================================================
 # extract-sysroot.sh - 从 rootfs.img (ext4) 完整提取交叉编译 sysroot
 # ============================================================================
-# 背景: prebuilds/sysroot 其实就是 rootfs.img 解出来的完整根文件系统,
+# 背景: prebuilds/debian-sysroot 是 rootfs.img 解出来的完整根文件系统,
 #       但直接 7z 解压会丢失符号链接 (7z 把 symlink 当普通文件解,
 #       内容=target 字符串), 导致 13437 个 .so 链接全坏, 交叉编译崩溃。
 #
@@ -15,7 +15,7 @@
 #   6. 验证: 符号链接数量 / libc.so 链接脚本 / 关键头文件 / 交叉编译 hello
 #
 # 用法:
-#   ./tools/extract-sysroot.sh                        # 默认: prebuilds/base_image/rootfs.img -> prebuilds/sysroot
+#   ./tools/extract-sysroot.sh                        # 默认: prebuilds/base_image/rootfs.img -> prebuilds/debian-sysroot
 #   ./tools/extract-sysroot.sh <rootfs.img> <输出目录>
 #   FORCE=1 ./tools/extract-sysroot.sh                # 输出目录已存在时自动备份为 sysroot.bak.<时间戳>
 #
@@ -25,7 +25,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMG="${1:-$ROOT_DIR/prebuilds/base_image/rootfs.img}"
-OUT="${2:-$ROOT_DIR/prebuilds/sysroot}"
+OUT="${2:-${QPI_SYSROOT:-$ROOT_DIR/prebuilds/debian-sysroot}}"
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; CYAN='\033[0;36m'; NC='\033[0m'
 log_info() { echo -e "${CYAN}[INFO]${NC} $1"; }

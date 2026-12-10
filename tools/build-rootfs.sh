@@ -4,7 +4,7 @@
 # ============================================================================
 # 功能: 通过 overlay 机制, 把客户自定义应用/脚本/服务追加到文件系统镜像
 #   - 解压/挂载文件系统镜像
-#   - 从 overlay/ 目录追加文件 (overlay 目录结构 == rootfs 路径)
+#   - 从 overlay/overlay-debian/ 目录追加文件 (目录结构 == rootfs 路径)
 #   - 删除指定文件
 #   - 重新打包文件系统镜像
 #
@@ -18,7 +18,7 @@
 #
 # 参数:
 #   镜像   文件系统镜像路径 (默认 prebuilds/base_image/rootfs.img)
-#   overlay 目录 (默认 ../overlay)
+#   overlay 目录 (默认 ../overlay/overlay-debian)
 #
 # 产物:
 #   build/rootfs-overlay.img    应用了 overlay 的新文件系统镜像
@@ -27,7 +27,7 @@ set -euo pipefail
 
 TOOLS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$TOOLS_DIR/.." && pwd)"
-OVERLAY_DIR="${OVERLAY_DIR:-$ROOT_DIR/overlay}"
+OVERLAY_DIR="${OVERLAY_DIR:-$ROOT_DIR/overlay/overlay-debian}"
 WORK_DIR="$ROOT_DIR/build"
 DEFAULT_IMG="$ROOT_DIR/prebuilds/base_image/rootfs.img"
 OUT_IMG="$WORK_DIR/rootfs-overlay.img"
@@ -69,8 +69,8 @@ img_type() {
 }
 
 # ----------------------------------------------------------------------------
-# 应用 overlay: 把 overlay/ 内容写入镜像 (debugfs, 无需 root)
-#   overlay/ 目录结构 == rootfs 根路径
+# 应用 overlay: 把 overlay/overlay-debian/ 内容写入镜像 (debugfs, 无需 root)
+#   overlay/overlay-debian/ 目录结构 == rootfs 根路径
 # ----------------------------------------------------------------------------
 apply_overlay() {
     local img="${1:-$DEFAULT_IMG}"
@@ -256,7 +256,7 @@ main() {
             echo "  repack <目录> <镜像>      从目录重新打包镜像"
             echo "  clean                     清理工作目录"
             echo
-            echo "环境变量: OVERLAY_DIR (默认 ../overlay)"
+            echo "环境变量: OVERLAY_DIR (默认 ../overlay/overlay-debian)"
             ;;
     esac
 }

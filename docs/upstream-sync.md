@@ -32,14 +32,14 @@ container/exfat/joystick 片段和 `rockchip_linux_defconfig` 已与目标上游
 不再误记为 SDK 定制。误入库的 Mali 构建信息源文件已删除并忽略。
 
 上游的 CAN0 overlay 与旧 PWM2 overlay 被 Git 判定为重命名：
-内核移除旧 PWM2 源文件及旧产物，保留 SDK `overlay/` 下 PWM2 副本。
+内核移除旧 PWM2 源文件及旧产物，保留 SDK `overlay/overlay-debian/` 下 PWM2 副本。
 最终为四个总线禁用 overlay、CAN0 enable、SDK PWM2 disable，共 6 个。
 复制内建 overlay 时只认当前 Makefile 声明，不再遍历所有历史 dtbo。
 
 ## 配置入口必须一致
 
-`make defconfig`、`builddefconfig`、`tools/kernel-Makefile` 与
-`tools/build-kernel.sh` 使用同一片段顺序：
+`make defconfig`、`builddefconfig` 统一调用
+`tools/build-kernel.sh defconfig`，不再依赖单独的 kernel-Makefile，使用同一片段顺序：
 
 ```text
 rockchip_linux_defconfig

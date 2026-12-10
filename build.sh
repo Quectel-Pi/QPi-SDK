@@ -22,7 +22,8 @@ export TOPDIR="$QPI_SDK_TOPDIR"
 # ---------------------------------------------------------------------------
 # 应用交叉编译环境变量
 # ---------------------------------------------------------------------------
-export SYSROOT="$QPI_SDK_TOPDIR/prebuilds/sysroot"
+export QPI_SYSROOT="$(realpath -m "${QPI_SYSROOT:-$QPI_SDK_TOPDIR/prebuilds/debian-sysroot}")"
+export SYSROOT="$QPI_SYSROOT"
 export CMAKE_TOOLCHAIN_FILE="$QPI_SDK_TOPDIR/tools/cmake/aarch64-m2-debian-toolchain.cmake"
 export ARCH="arm64"
 
@@ -90,7 +91,7 @@ export CPPFLAGS="$CFLAGS"
 export LDFLAGS="--sysroot=$SYSROOT -B$SYSROOT/usr/lib/aarch64-linux-gnu -L$SYSROOT/usr/lib/aarch64-linux-gnu -L$SYSROOT/lib/aarch64-linux-gnu"
 
 QPI_TEMPLATES_DIR="$QPI_SDK_TOPDIR/docs/templates"
-QPI_EXAMPLES_DIR="$QPI_SDK_TOPDIR/docs/examples"
+QPI_PROJECTS_DIR="$QPI_SDK_TOPDIR/projects"
 
 _qpi_available_templates() {
     find "$QPI_TEMPLATES_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%f ' 2>/dev/null
@@ -115,7 +116,7 @@ newapp() {
     esac
 
     local tpl_dir="$QPI_TEMPLATES_DIR/$template"
-    local dst_dir="$QPI_EXAMPLES_DIR/$name"
+    local dst_dir="$QPI_PROJECTS_DIR/$name"
     if [ ! -d "$tpl_dir" ]; then
         echo "ERROR: 模板不存在: $template"
         echo "可用模板: $(_qpi_available_templates)"
@@ -175,7 +176,7 @@ buildapp() {
     if [[ "$app_dir" == "$QPI_TEMPLATES_DIR"/* ]]; then
         echo "ERROR: 这是模板目录，不能直接编译: $app_dir"
         echo "请先创建应用: newapp <应用名> <模板名>"
-        echo "例如: newapp demo_gpio gpio && buildapp $QPI_EXAMPLES_DIR/demo_gpio"
+        echo "例如: newapp demo_gpio gpio && buildapp $QPI_PROJECTS_DIR/demo_gpio"
         return 1
     fi
 
@@ -191,7 +192,12 @@ buildapp() {
     fi
 
     if [ -f "$app_dir/CMakeLists.txt" ]; then
-        (cd "$app_dir" && cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE="$CMAKE_TOOLCHAIN_FILE" && cmake --build build) || return 1
+        local app_key build_dir
+        app_key="$(printf '%s\n' "$app_dir" "$QPI_SYSROOT" "${QPI_CROSS_COMPILE:-default}" | sha256sum | cut -c1-12)"
+        build_dir="$QPI_SDK_TOPDIR/build/debian/apps/$(basename "$app_dir")-$app_key"
+        echo "[INFO] Debian 应用构建目录: $build_dir"
+        cmake -S "$app_dir" -B "$build_dir" -DCMAKE_TOOLCHAIN_FILE="$CMAKE_TOOLCHAIN_FILE" || return 1
+        cmake --build "$build_dir" || return 1
     elif [ -f "$app_dir/Makefile" ]; then
         (cd "$app_dir" && make) || return 1
     else
@@ -200,17 +206,61 @@ buildapp() {
     fi
 }
 
+# M2-Linux (Buildroot) 应用编译。单独子进程加载 Buildroot 工具链，避免污染
+# source build.sh 默认建立的 M2-Debian 环境。
+buildm2linuxapp() {
+    bash "$QPI_SDK_TOPDIR/tools/build-m2-linux-app.sh" "$@"
+}
+
+# M2-Linux 默认编译本仓库内核并打包，由 Kbuild 判定增量范围。
+buildm2linux() {
+    local action="${1:-build}"
+    case "$action" in
+        fetch|download) QPI_M2_LINUX_BASE_FIRMWARE="${QPI_M2_LINUX_BASE_FIRMWARE:-$QPI_SDK_TOPDIR/prebuilds/m2-linux-350V01-base}" bash "$QPI_SDK_TOPDIR/tools/fetch-m2-linux-firmware-base.sh" ;;
+        help|-h|--help)
+            echo "用法: buildm2linux [build]  # 本仓库内核增量编译并打包"
+            echo "      buildm2linux menuconfig|kernel-prepare|kernel-status"
+            echo "      buildm2linux kernel|kernel-all  # 仅编内核 / 编内核并打包"
+            echo "      buildm2linux fetch|prepare|status  # 固件基线管理"
+            echo "      buildm2linux rootfs  # 仅定制 rootfs 并打包（旧参数 all 仍兼容）"
+            echo "      buildm2linux --explain  # 只显示构建路径"
+            echo "固件 URL: https://developer.quectel.com/doc/files/m2-linux-base-img.zip"
+            echo "下载输入保存在 prebuilds/；最终固件输出平铺在 build/m2-linux/firmware/。"
+            echo "源码使用仓库 kernel/，输出位于 build/m2-linux/kernel/，不依赖个人 SDK 路径。"
+            ;;
+        build) bash "$QPI_SDK_TOPDIR/tools/build-m2-linux-kernel.sh" all ;;
+        --explain)
+            echo 'M2-Linux: 同步本仓库 kernel/ → 独立编译 Image/DTB/boot → 定制基线 rootfs → 打包。'
+            echo '源码副本及产物均在 build/m2-linux/，不会清理 Debian 的 kernel/ 构建文件。'
+            ;;
+        kernel-prepare) bash "$QPI_SDK_TOPDIR/tools/build-m2-linux-kernel.sh" prepare ;;
+        menuconfig) bash "$QPI_SDK_TOPDIR/tools/build-m2-linux-kernel.sh" menuconfig ;;
+        kernel-status) bash "$QPI_SDK_TOPDIR/tools/build-m2-linux-kernel.sh" status ;;
+        kernel-all) bash "$QPI_SDK_TOPDIR/tools/build-m2-linux-kernel.sh" all ;;
+        kernel) bash "$QPI_SDK_TOPDIR/tools/build-m2-linux-kernel.sh" kernel ;;
+        rootfs|prepare|check|status|all)
+            [[ "$action" != rootfs ]] || action=all
+            bash "$QPI_SDK_TOPDIR/tools/build-m2-linux-from-base.sh" "$action"
+            ;;
+        *)
+            echo "ERROR: 不支持的 M2-Linux 操作: $action" >&2
+            echo "本仓库仅支持应用编译、仓库内核编译及基线固件定制打包，不提供完整 Buildroot/U-Boot 源码构建。" >&2
+            echo "运行 buildm2linux help 查看可用操作。" >&2
+            return 2 ;;
+    esac
+}
+
 # ---------------------------------------------------------------------------
 # 内核 / 固件
 # ---------------------------------------------------------------------------
 
 # 一键配置构建环境:
-#   1. 系统构建依赖缺失时自动安装 (sudo 密码从 stdin 读: echo '<密码>' | buildenv)
-#   2. prebuilds/base_image 缺失时自动执行 fetch-base-image.sh 下载编译资源包 (~5GB) 并生成 sysroot
+#   1. 系统构建依赖缺失时自动安装 (sudo 密码只在终端提示中直接输入)
+#   2. 下载 prebuilds/base_image；单独向选定的 Debian sysroot 提取，避免重复解包
 #   3. 最后执行 build-kernel / build-rootfs 环境校验
 buildenv() {
     local base_img="$QPI_SDK_TOPDIR/prebuilds/base_image"
-    local sysroot_dir="$QPI_SDK_TOPDIR/prebuilds/sysroot"
+    local sysroot_dir="$QPI_SYSROOT"
 
     echo "== [1/4] 检查 / 安装系统构建依赖 (sudo 密码从 stdin 读取) =="
     "$QPI_SDK_TOPDIR/tools/setup-deps.sh" install || {
@@ -223,15 +273,23 @@ buildenv() {
         echo "[OK] base_image 已存在, 跳过下载"
     else
         echo "[INFO] 缺少 base_image, 需下载 Quectel 编译资源包 (~5GB), 开始下载..."
-        "$QPI_SDK_TOPDIR/tools/fetch-base-image.sh" || {
+        "$QPI_SDK_TOPDIR/tools/fetch-base-image.sh" --no-sysroot || {
             echo "[ERROR] base_image 下载/解压失败 (支持断点续传, 可直接重新运行)" >&2
             return 1
         }
     fi
 
     echo "== [3/4] 检查应用编译 sysroot =="
-    if [ -d "$sysroot_dir" ] && [ -n "$(ls -A "$sysroot_dir" 2>/dev/null)" ]; then
+    if [ -s "$sysroot_dir/var/lib/dpkg/status" ] && [ -f "$sysroot_dir/usr/include/stdio.h" ]; then
         echo "[OK] sysroot 已存在, 跳过提取"
+    elif [ -e "$sysroot_dir" ] || [ -L "$sysroot_dir" ]; then
+        echo "[ERROR] sysroot 不完整，保留原目录，请先检查/备份: $sysroot_dir" >&2
+        return 1
+    elif [ "$sysroot_dir" = "$QPI_SDK_TOPDIR/prebuilds/debian-sysroot" ] &&
+                 { [ -e "$QPI_SDK_TOPDIR/tools/sysroot" ] || [ -L "$QPI_SDK_TOPDIR/tools/sysroot" ] ||
+                     [ -e "$QPI_SDK_TOPDIR/prebuilds/sysroot" ] || [ -L "$QPI_SDK_TOPDIR/prebuilds/sysroot" ]; }; then
+        echo "[ERROR] 检测到旧 sysroot，请先运行 bash tools/migrate-sdk-layout.sh --apply；不会自动复制或覆盖。" >&2
+        return 1
     elif [ -f "$base_img/rootfs.img" ]; then
         echo "[INFO] 从 base_image/rootfs.img 提取 sysroot ..."
         "$QPI_SDK_TOPDIR/tools/extract-sysroot.sh" "$base_img/rootfs.img" "$sysroot_dir" || {
@@ -284,11 +342,11 @@ buildmenuconfig() {
 }
 
 builddefconfig() {
-    make -f "$QPI_SDK_TOPDIR/tools/kernel-Makefile" defconfig
+    "$QPI_SDK_TOPDIR/tools/build-kernel.sh" defconfig
 }
 
 buildsavedefconfig() {
-    make -f "$QPI_SDK_TOPDIR/tools/kernel-Makefile" savedefconfig
+    "$QPI_SDK_TOPDIR/tools/build-kernel.sh" savedefconfig
 }
 
 # ---------------------------------------------------------------------------
@@ -315,13 +373,18 @@ buildhelp() {
     echo "  ── 应用开发 (App) ──"
     echo "    newapp <名称> [模板]   从模板创建应用 (默认模板 hello)"
     echo "    buildapp <目录>        交叉编译应用 (自动识别 Makefile/CMake)"
+    echo "    buildm2linuxapp <目录> 使用 M2-Linux/Buildroot SDK 编译应用"
+    echo "    buildm2linux           Linux 内核/DTB + rootfs 定制 + update.img"
+    echo "    buildm2linux rootfs    仅定制 rootfs 并打包 (兼容旧参数 all)"
+    echo "    buildm2linux kernel-all 增量编译内核/DTB + 复用 350V01 rootfs 快速打包"
+    echo "    buildm2linux menuconfig 修改本仓库 M2-Linux 专用内核配置"
     echo ""
-    echo "  ── 内核 / 固件 ──"
+    echo "  ── Debian 内核 / 固件（既有流程） ──"
     echo "    buildenv / setenv      一键配置构建环境 (依赖补齐/底包下载/校验)"
     echo "    buildkernel            编译内核"
     echo "    buildboot              生成 FIT boot.img"
     echo "    buildoverlays          编译设备树 overlays"
-    echo "    buildrootfs            应用 overlay/ 到 rootfs 工作副本"
+    echo "    buildrootfs            应用 overlay/overlay-debian/ 到 rootfs 工作副本"
     echo "    buildall               完整打包 update.img"
     echo "    buildpack              只打包 (不编内核, 秒级出 update.img)"
     echo ""
@@ -347,6 +410,8 @@ else
     case "$cmd" in
         newapp|new) newapp "$@" ;;
         app|buildapp) buildapp "$@" ;;
+        m2linuxapp|buildm2linuxapp) buildm2linuxapp "$@" ;;
+        m2linux|buildm2linux) buildm2linux "$@" ;;
         setenv|buildenv) buildenv "$@" ;;
         # 兼容旧用法: 仅检查环境 (无副作用; 完整配置请用 buildenv/setenv)
         check|buildcheck)

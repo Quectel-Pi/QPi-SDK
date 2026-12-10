@@ -3,7 +3,7 @@ set -euo pipefail
 
 WRAPPER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$WRAPPER_DIR/../../.." && pwd)"
-SYSROOT="${QPI_SYSROOT:-$ROOT_DIR/prebuilds/sysroot}"
+SYSROOT="${QPI_SYSROOT:-$ROOT_DIR/prebuilds/debian-sysroot}"
 TOOL_NAME="${QPI_ROOTFS_TOOL_NAME:-$(basename "$0")}" 
 
 if [ ! -d "$SYSROOT" ]; then

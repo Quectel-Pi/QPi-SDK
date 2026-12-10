@@ -4,12 +4,12 @@
 # ============================================================================
 # 背景: prebuilds/base_image 对应 Quectel 官方发布的"Quectel_Pi_M2编译资源包"
 #       (zip, 内含 rootfs.img / update.img / parameter.txt 等)。
-#       prebuilds/sysroot 则是从 base_image/rootfs.img 解出的应用编译 sysroot。
+#       prebuilds/debian-sysroot 是从 base_image/rootfs.img 解出的 Debian 应用编译 sysroot。
 #
-# 本脚本整套流程 (全部发生在 prebuilds/ 目录下):
+# 本脚本下载的固件与提取出的 Debian sysroot 均保存在 prebuilds/：
 #   1. 下载 Quectel_Pi_M2编译资源包.zip
 #   2. 解压并整理为 prebuilds/base_image/
-#   3. 调用 tools/extract-sysroot.sh 从 rootfs.img 生成 prebuilds/sysroot/
+#   3. 调用 tools/extract-sysroot.sh 生成 prebuilds/debian-sysroot/（可用 QPI_SYSROOT 覆盖）
 #
 # 用法:
 #   ./tools/fetch-base-image.sh                        # 使用默认官方下载地址
@@ -25,6 +25,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PREBUILTS_DIR="$ROOT_DIR/prebuilds"
 BASE_IMAGE_DIR="$PREBUILTS_DIR/base_image"
+SYSROOT_DIR="${QPI_SYSROOT:-$PREBUILTS_DIR/debian-sysroot}"
 
 DEFAULT_URL="https://developer.quectel.com/doc/files/Quectel_Pi_M2%E7%BC%96%E8%AF%91%E8%B5%84%E6%BA%90%E5%8C%85.zip"
 URL="$DEFAULT_URL"
@@ -251,7 +252,7 @@ trap - EXIT
 if [ "$DO_SYSROOT" = "1" ]; then
     log_info "[3/3] 调用 extract-sysroot.sh 从 rootfs.img 生成 sysroot ..."
     FORCE="$FORCE" "$ROOT_DIR/tools/extract-sysroot.sh" \
-        "$BASE_IMAGE_DIR/rootfs.img" "$PREBUILTS_DIR/sysroot"
+        "$BASE_IMAGE_DIR/rootfs.img" "$SYSROOT_DIR"
 else
     log_info "[3/3] 跳过 sysroot 生成 (--no-sysroot)"
 fi
@@ -259,4 +260,8 @@ fi
 echo
 log_ok "全部完成:"
 echo "  base_image: $BASE_IMAGE_DIR"
-echo "  sysroot:    $PREBUILTS_DIR/sysroot ($(du -sh "$PREBUILTS_DIR/sysroot" 2>/dev/null | cut -f1))"
+if [ "$DO_SYSROOT" = "1" ]; then
+    echo "  sysroot:    $SYSROOT_DIR"
+else
+    echo "  sysroot:    未提取 (--no-sysroot)"
+fi

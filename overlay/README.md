@@ -1,70 +1,29 @@
-# Overlay（增量预置目录）
+# 按系统隔离的 Overlay 定制目录
 
-本目录是 M2 SDK 的**增量预置目录**，支持两种内容：
+本目录统一管理两套系统的定制输入。**文件必须放进对应子目录，不要直接放在本目录根层。**
 
-## 1. 应用层文件覆盖（客户自定义应用/脚本/服务）
+| 子目录 | 目标系统 | 内容 | 构建入口 |
+|---|---|---|---|
+| [overlay-debian/](overlay-debian/README.md) | M2 Debian | rootfs 文件覆盖、SDK 自有设备树 `.dts` | `buildrootfs`、`buildoverlays`、`buildall`、`buildpack` |
+| [overlay-linux/](overlay-linux/README.md) | M2-Linux / Buildroot 350V01 | rootfs 文件覆盖、符号链接及 `REMOVE.txt` 删除清单 | `buildm2linux`、`buildm2linux rootfs` |
 
-目录结构 == rootfs 根路径，打包时自动写入文件系统镜像。
+## 如何放文件
 
-```
-overlay/
-├── etc/                    # → /etc
-│   └── test-overlay.conf   #   配置文件
-└── opt/
-    └── test-app.sh         #   可执行脚本 (自动加 0755)
-```
+- Debian：`overlay/overlay-debian/etc/example.conf` → 板端 `/etc/example.conf`。
+- Linux：`overlay/overlay-linux/etc/example.conf` → 板端 `/etc/example.conf`。
+- 两个子目录都以各自的 rootfs 根目录为起点；**子目录名不会被写进镜像**。
+- `README.md` 是说明文件，不写入 rootfs；Debian `.dts/.dtbo` 由设备树流程处理；Linux `REMOVE.txt` 只作为删除清单。
 
-**使用**：
+## 构建边界
 
-```bash
-# 把客户自定义文件放进 overlay/ 对应路径
-# 应用 overlay 到文件系统镜像 (输出 build/rootfs-overlay.img)
-./tools/build-rootfs.sh apply
+Debian 的 rootfs 打包只读取 `overlay/overlay-debian/`，设备树 overlay 编译也只读取其中根层的 `.dts`，再收集内核内建 overlays。Linux 默认只读取 `overlay/overlay-linux/`。两套流程不扫描父目录，不自动合并另一系统的文件。
 
-# 或删除镜像中的文件
-./tools/build-rootfs.sh remove /opt/xxx
+`buildm2linux` 会先编译仓库内核及配套模块，再执行 Linux 用户文件覆盖和删除；`buildm2linux rootfs` 只定制基线 rootfs，保留基线 boot 和模块。
 
-# 或解压/重新打包
-./tools/build-rootfs.sh extract <img> <dir>
-./tools/build-rootfs.sh repack <dir> <img>
-```
+两个系统均使用镜像工作副本，下载的 `prebuilds/` 分区基线不被修改。
 
-## 2. 设备树 Overlays（.dts → .dtbo）
+## 旧目录迁移
 
-放 `.dts` 文件，编译为 `.dtbo` 并写入 rootfs `/boot/overlays/`。
+原 `overlay/` 根层的 Debian 内容已移至 `overlay/overlay-debian/`；原 `overlays/m2-linux/` 已移至 `overlay/overlay-linux/`。所有默认构建入口已经同步，原命令无需更换。
 
-```bash
-./tools/build-kernel.sh overlays    # 仅编译设备树 overlays
-./tools/build-kernel.sh all         # 完整打包 (overlays 进 /boot/overlays/)
-```
-
-内核已内建 5 个 overlay（随内核编译自动生成）：
-`i2c3/i2c7/spi1/uart1` disable，以及 `can0-enable`。
-SDK 另从本目录编译 `pwm2-disable`，共发布 6 个 overlay。
-
-> 注：上游 2026-10 起把 pwm2-disable 改名为 can0-enable，内建列表里不再有 pwm2。
-> 为不丢失该能力，本目录保留了一份
-> `rk3576-quectel-pi-m2-pwm2-disable.dts`（SDK 自有，同步上游不受影响），
-> 生成的 dtbo 文件名与以前一致。
-
-**写一个新 overlay**：
-
-```dts
-/dts-v1/;
-/plugin/;
-
-/ {
-    fragment@0 {
-        target-path = "/";
-        __overlay__ {
-            /* 自定义节点 */
-        };
-    };
-};
-```
-
-## 注意
-
-- **应用层文件**目录结构 = rootfs 路径，可执行文件自动加 0755
-- **设备树 overlay** 是 `overlay/*.dts` 源码，与普通文件区分；`build-rootfs.sh apply` 会跳过 `.dts/.dtbo` 和本 README，`build-kernel.sh all` 会把编译后的 `.dtbo` 写入 rootfs `/boot/overlays/`
-- 打包始终用工作副本，**不污染** `prebuilds/base_image/` 底包
+显式配置过 `OVERLAY_DIR` 或 `QPI_M2_LINUX_OVERLAY_DIR` 的环境、CI 和外部脚本，需要更新为对应新路径；不要把 `overlay/` 父目录指定为输入。
