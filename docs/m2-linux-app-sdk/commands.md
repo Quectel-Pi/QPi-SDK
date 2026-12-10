@@ -88,4 +88,4 @@ bash tests/m2-linux-regression.sh
 
 主机回归覆盖环境隔离、真实 ext4 覆盖/符号链接/权限/删除、merged-/usr、增量源码同步与删除，不下载固件、不刷机。输出全部 `PASS` 表示这些主机检查通过，**不等同于板端验收**。
 
-若旧 Debian 应用缓存仍引用旧的 prebuilds/sysroot，先备份该工程的 build 缓存，再用原 `buildapp` 重新配置。不要删除 Debian 的 kernel 配置，不混用两系统应用。更多边界见 [固件说明](firmware-build.md)。
+Debian sysroot 统一为 prebuilds/debian-sysroot；tools/sysroot 与 prebuilds/sysroot 是旧路径，使用 `bash tools/migrate-sdk-layout.sh --check` 检查、`--apply` 显式迁移，冲突时停止。`buildapp` 的 CMake 缓存改放 build/debian/apps，不复用旧工程 build 缓存；Makefile 输出仍由工程决定。不要删除 Debian 的 kernel 配置，不混用两系统应用。完整目录规则见 [目录规范](../directory-layout.md)，更多边界见 [固件说明](firmware-build.md)。

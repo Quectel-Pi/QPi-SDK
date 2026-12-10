@@ -1,14 +1,18 @@
 # 运行时生成
 __pycache__/
 *.pyc
+/.venv/
 
 # 本地资源及演示项目不随 SDK 提交
-/prebuilds/
+/prebuilds/*
+!/prebuilds/README.md
 /demo/
 /sources/
 /tools/m2-linux-sdk/
 /tools/.m2-linux-sdk.*/
 /tools/*sdk-buildroot.tar.gz
+/tools/m2_buildroot_sdk.tar.gz
+/tools/m2_buildroot_sdk.tar.gz.part
 /tools/sysroot/
 
 # 构建产物
@@ -17,8 +21,11 @@ docs/examples/**/build/
 docs/examples/**/build-m2-linux/
 projects/**/build/
 projects/**/build-m2-linux/
+projects/**/*.o
+projects/**/*.ko
 kernel/.config
 kernel/.config.old
+kernel/defconfig
 kernel/boot.img
 kernel/resource.img
 kernel/zboot.img

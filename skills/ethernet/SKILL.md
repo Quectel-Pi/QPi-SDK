@@ -1,6 +1,6 @@
 ---
 name: ethernet
-description: "Quectel PI M2 以太网：GMAC0 + YT8531SC PHY（RGMII 直连、RJ45 J0701）+ 40Pin 引出的第二路 RGMII1；DTS、PHY 复位/使能 GPIO、接口名变 enP* 的原因、网口不通与丢包排查、FCT 网口测试。当用户说「M2 网口不通」「加了第二路网口」「接口名 enP」「PHY 没起来」「网口丢包」时使用。WHEN: M2 ethernet, GMAC0, YT8531, RGMII1, PHY reset, enP*, link down, 网口不通, 第二路以太网. DO NOT USE FOR: Wi-Fi/BT（用 wireless），Linux 侧 DNS/路由类问题（用 quectel-network-debugging）。"
+description: "Quectel PI M2 以太网：GMAC0 + YT8531SC PHY（RGMII 直连、RJ45 J0701）+ 40Pin 引出的第二路 RGMII1；DTS、PHY 复位/使能 GPIO、接口名、网口不通与丢包排查、FCT 网口测试。WHEN: M2 ethernet, GMAC0, YT8531, RGMII1, PHY reset, enP*, link down, 网口不通, 第二路以太网. DO NOT USE FOR: Wi-Fi/BT（wireless），DNS/路由类问题（app-net/troubleshoot）。"
 license: MIT
 metadata:
   author: Quectel PI M2 外设 SKILL 库
@@ -83,16 +83,16 @@ vcc_eth_phy: vcc-eth-phy {                 /* GPIO3_D0：以太网芯片电源�
 ## 3. 使用与诊断
 
 ```bash
-ip -br link                        # 期望看到 eth0（不是 enP4p65s0 之类）
-ethtool eth0                       # Speed/Duplex/Link detected
-ethtool -S eth0 | head             # YT8531 统计
-cat /sys/class/net/eth0/carrier
-iperf3 -c <host>
-mii-tool / mdio-tool（若在 rootfs 中）
+ip -br link                        # 实际接口名以当前镜像枚举为准
+: "${ETH_IFACE:?请先选择已确认的有线接口}"
+ethtool "$ETH_IFACE"               # Speed/Duplex/Link detected
+ethtool -S "$ETH_IFACE" | head     # 驱动支持时查询统计
+cat "/sys/class/net/$ETH_IFACE/carrier"
+# iperf3 会产生网络流量，另行明确测试服务器、时长和授权后执行。
 ```
 
-- **接口名固定回 eth0**：systemd 可预测命名已禁用。
-  如果看到 `enP...`/`end...` 命名，说明可预测命名又回来了，改 systemd/udev 策略。
+- 历史基线禁用可预测命名时使用 eth0；不同镜像可能为 enP*/end* 等。
+   名称不同不等于网卡故障，不为套教程而直接改 systemd/udev 策略。
 - **FCT 网口测试**：端口与 AT 指令见 `debug-fct/SKILL.md`；
   注意：SN 丢失会让 FCT 网口测试失败，先确认 `persist` 里的 SN。
 

@@ -38,8 +38,8 @@ container/exfat/joystick 片段和 `rockchip_linux_defconfig` 已与目标上游
 
 ## 配置入口必须一致
 
-`make defconfig`、`builddefconfig`、`tools/kernel-Makefile` 与
-`tools/build-kernel.sh` 使用同一片段顺序：
+`make defconfig`、`builddefconfig` 统一调用
+`tools/build-kernel.sh defconfig`，不再依赖单独的 kernel-Makefile，使用同一片段顺序：
 
 ```text
 rockchip_linux_defconfig

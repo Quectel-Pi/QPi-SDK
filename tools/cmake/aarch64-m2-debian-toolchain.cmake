@@ -3,7 +3,13 @@ set(CMAKE_SYSTEM_PROCESSOR aarch64)
 
 get_filename_component(TOOLS_DIR "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 get_filename_component(ROOT_DIR "${TOOLS_DIR}/.." ABSOLUTE)
-set(SYSROOT "${ROOT_DIR}/tools/sysroot")
+if(DEFINED ENV{QPI_SYSROOT} AND NOT "$ENV{QPI_SYSROOT}" STREQUAL "")
+    get_filename_component(SYSROOT "$ENV{QPI_SYSROOT}" ABSOLUTE)
+else()
+    set(SYSROOT "${ROOT_DIR}/prebuilds/debian-sysroot")
+endif()
+# Compiler wrappers and try_compile subprocesses must use the same sysroot.
+set(ENV{QPI_SYSROOT} "${SYSROOT}")
 
 # --- M2 Debian 应用工具链自动检测 (与 build.sh / environment-setup.sh 一致) ---
 # M2 Debian = RK_DEBIAN_TRIXIE=y, rootfs.img 为 Debian trixie (glibc 2.41)。

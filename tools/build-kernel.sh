@@ -531,6 +531,24 @@ build_overlays() {
     fi
 }
 
+cmd_config() {
+    local action="$1" tc frags
+    tc="$(find_toolchain)" || return 1
+    export ARCH=arm64
+    export CROSS_COMPILE="$tc/bin/aarch64-none-linux-gnu-"
+    export PATH="$tc/bin:$PATH"
+    cd "$KERNEL_DIR"
+    if [ "$action" = defconfig ]; then
+        frags="$(resolve_kernel_fragments)" || return 1
+        make "$DEFCONFIG" $frags || return 1
+        log_ok "默认配置已生成: kernel/.config（已覆盖原配置）"
+    else
+        [ -f .config ] || { log_err "缺少 kernel/.config，请先运行 builddefconfig"; return 1; }
+        make savedefconfig || return 1
+        log_ok "精简配置已导出: kernel/defconfig（不会自动替换板级 defconfig/fragments）"
+    fi
+}
+
 cmd_menuconfig() {
     local tc="$(find_toolchain)" || exit 1
     export ARCH=arm64
@@ -602,6 +620,9 @@ main() {
         menuconfig)
             cmd_menuconfig
             ;;
+        defconfig|savedefconfig)
+            cmd_config "$mode"
+            ;;
         kernel)
             local tc="$(find_toolchain)" || exit 1
             build_kernel "$tc"
@@ -636,7 +657,7 @@ main() {
             cmd_clean
             ;;
         *)
-            log_err "未知命令: $mode (支持: all | check | menuconfig | kernel | boot | overlays | pack | clean)"
+            log_err "未知命令: $mode (支持: all | check | menuconfig | defconfig | savedefconfig | kernel | boot | overlays | pack | clean)"
             exit 1
             ;;
     esac

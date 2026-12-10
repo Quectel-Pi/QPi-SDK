@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "description": "语义选择、多标签取并集；排除项优先。signals 只是提示，不是正则分类器。",
+  "capabilities": {
+    "camera-mipi": {"signals": ["MIPI相机", "CSI", "IMX219", "IMX477"], "facts": ["camera"], "workflows": ["app-media"], "conditional": []},
+    "camera-usb": {"signals": ["USB摄像头", "UVC"], "facts": ["usb"], "workflows": ["app-media"], "conditional": []},
+    "camera-ip": {"signals": ["网络摄像头", "IP camera", "RTSP输入"], "facts": [], "workflows": ["app-net", "app-video"], "conditional": []},
+    "audio-board": {"signals": ["板载麦克风", "耳机", "扬声器", "ES8389", "录音", "放音"], "facts": ["audio"], "workflows": ["app-media"], "conditional": ["usb", "wireless", "app-net"]},
+    "audio-usb": {"signals": ["USB麦克风", "USB声卡"], "facts": ["usb"], "workflows": ["app-media"], "conditional": []},
+    "audio-bluetooth": {"signals": ["蓝牙耳机", "蓝牙音箱"], "facts": ["wireless"], "workflows": ["app-media", "app-net"], "conditional": []},
+    "video": {"signals": ["录像", "编码", "解码", "推流", "音视频同步"], "facts": [], "workflows": ["app-video"], "conditional": ["app-net", "app-storage"]},
+    "ai": {"signals": ["模型推理", "YOLO", "RKNN", "NPU"], "facts": [], "workflows": ["app-ai"], "conditional": ["camera", "app-media"]},
+    "display": {"signals": ["HDMI显示", "DSI屏", "屏幕预览"], "facts": ["display"], "workflows": ["app-media"], "conditional": ["app-gui"]},
+    "gui": {"signals": ["Qt", "按钮界面", "GUI", "kiosk"], "facts": ["display"], "workflows": ["app-gui"], "conditional": []},
+    "network": {"signals": ["上传", "MQTT", "HTTP服务", "网络发送"], "facts": [], "workflows": ["app-net"], "conditional": ["ethernet", "wireless", "pcie"]},
+    "storage": {"signals": ["TF卡", "NVMe", "保存到文件", "满盘处理"], "facts": ["storage"], "workflows": ["app-storage"], "conditional": ["pcie"]},
+    "bus": {"signals": ["I2C", "SPI", "UART", "CAN", "传感器"], "facts": ["40pin"], "workflows": ["app-bus"], "conditional": ["rtc-keys"]},
+    "gpio": {"signals": ["GPIO", "PWM", "点灯", "按键"], "facts": ["40pin"], "workflows": ["app-gpio"], "conditional": ["led", "fan-thermal", "rtc-keys"]},
+    "service": {"signals": ["开机运行", "后台服务", "自动重启"], "facts": [], "workflows": ["app-service"], "conditional": ["sdk-rootfs"]}
+  },
+  "phases": {"implementation": ["app-build"], "board-validation": ["sdk-board-test"], "factory-image": ["sdk-rootfs", "sdk-build"], "flash-only-with-authorization": ["sdk-flash"]}
+}

@@ -107,13 +107,17 @@ metadata:
 
 ## 4. 使用（板级 / 应用层）
 
-```bash
+以下是**历史工具用法与管线结构说明，不是可直接执行的脚本**。先读取目标板工具帮助，
+枚举实际节点、格式与用户显示会话；尖括号参数必须替换，不能固定节点或 UID。
+拍摄、发声/预览、写文件和停止已有管线均需符合本次测试范围。
+
+```text
 # 板级自测（gst + waylandsink，板型 M2）
 qpi-test camera on 0        # 预览 Camera1
 qpi-test camera on 1        # 预览 Camera2
 qpi-test camera off         # killall gst-launch-1.0
 qpi-test camera shot 0      # 抓 jpg 到 /tmp/image
-qpi-test camera view <file> # 看图
+qpi-test camera view "$PHOTO_FILE" # 看图；PHOTO_FILE 需设为真实文件，子命令先核对板端帮助
 qpi-test camera mp4 0       # 录 H264 mp4 到 /tmp/video
 qpi-test camera play <file> # 播放
 
@@ -132,13 +136,14 @@ GST_V4L2_FORCE_LIBV4L2=0 WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/<ui
 
 ## 5. 扩展场景
 
-- **零拷贝预览**：`GST_V4L2_FORCE_LIBV4L2=0` + `io-mode=4` 走零拷贝链路。
-  没有这个环境变量时 gst 会走 libv4l2 拷贝路径，CPU 占用高。
+- **DMABUF 预览候选**：先核对当前 v4l2src 的 io-mode 枚举与下游支持。
+   `io-mode=4` / 关闭 libv4l2 包装不保证全链路零拷贝，须验证 buffer 协商与实际开销。
 - **ROS 2 虚拟摄像头**：需要内核开 v4l2loopback（`CONFIG_VIDEO_V4L2_LOOPBACK`，本仓库
   `rockchip_linux_defconfig` 里**未启用**），把真实摄像头转发到 `/dev/videoN` 给 ROS 节点
   （`web_video_server` / `depth_cam`）消费。
 - **二维码/视觉产测**：`AT+CAMERA` + `qr_scan_m2.sh`。
-- **双目**：两个连接器同时插两个同样的 sensor，分别出 `/dev/video33`、`/dev/video51`。
+- **双摄**：需分别核实两路 media graph、驱动与 ISP 资源；不保证固定节点，
+   两路能取帧也不等于已实现双目同步、标定和深度估计。
 
 ## 6. 已知坑
 
@@ -151,16 +156,17 @@ GST_V4L2_FORCE_LIBV4L2=0 WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/<ui
 4. **`&mipi_in_ucam3` 在 M2 被删了 remote-endpoint**；若你的 sensor 挂在这条链上，需要自己补。
 5. **Wayland 环境变量**：直接 `gst-launch` 不带 `WAYLAND_DISPLAY`/`XDG_RUNTIME_DIR` 会报
    "failed to create window"。`qpi-test` 会自动探测 `/run/user/*/wayland-0`。
-5b. **★ caps 里不要写 `framerate`**（2026-10-10 实测）：
-   ```bash
+5b. **★ 某历史管线的固定 `framerate` 协商失败记录**（2026-10-10）：
+   下列只是管线片段，不能独立作为 shell 命令运行。
+   ```text
    # ❌ 会失败：not-negotiated (-4)
    v4l2src device=/dev/video33 io-mode=4 ! "video/x-raw,format=NV12,width=1280,height=720,framerate=30/1" ! waylandsink
    # ✅ 去掉 framerate 即可
    v4l2src device=/dev/video33 io-mode=4 ! "video/x-raw,format=NV12,width=1280,height=720" ! videoconvert ! waylandsink
    ```
    报错原文：`Internal data stream error ... streaming stopped, reason not-negotiated (-4)`。
-   **注意：抓帧（`filesink`）带 `framerate` 是没问题的**（`qpi-test camera shot` 里带 `1920x1080` 也能出图）；
-   是**接显示 sink 时** Negotation 对不上。ISP 侧 NV12 输出不接受精确帧率约束。
+   这是当时设备/格式/插件组合的协商记录，不代表所有 filesink 都成功或 ISP 永远不能设帧率。
+   先查询支持模式，读取驱动实际返回参数，再逐项定位协商失败，不能靠删帧率掩盖吞吐问题。
 6. 休眠相关：摄像动作与 S3 休眠冲突时先停视频再复测，
    同时看 `power-pm/SKILL.md`。
 7. **Camera1 采集节点是 `/dev/video33`**（2026-10-10 实测，rkisp_mainpath）：`v4l2-ctl --list-devices` 里

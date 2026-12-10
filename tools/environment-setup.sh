@@ -1,11 +1,12 @@
 #!/bin/bash
 
 # Quectel M2 交叉编译环境
-# 目录结构: tools/sysroot/ ../toolchains/ ../kernel/
+# 下载/提取资源在 prebuilds/，工具链入口在 toolchains/，源码在 kernel/。
 TOOLS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$TOOLS_DIR/.." && pwd)"
 
-export SYSROOT="$ROOT_DIR/tools/sysroot"
+export QPI_SYSROOT="$(realpath -m "${QPI_SYSROOT:-$ROOT_DIR/prebuilds/debian-sysroot}")"
+export SYSROOT="$QPI_SYSROOT"
 
 # --- M2 Debian 应用工具链自动检测 (与 build.sh 一致) ---
 # M2 Debian defconfig 使用 RK_DEBIAN_TRIXIE=y, rootfs.img 为 Debian trixie
@@ -32,7 +33,10 @@ else
 fi
 
 if [ -n "$TOOLCHAIN" ] && [ -d "$TOOLCHAIN/bin" ]; then
-    export PATH="$TOOLCHAIN/bin:$PATH"
+    case ":$PATH:" in
+        *":$TOOLCHAIN/bin:"*) ;;
+        *) export PATH="$TOOLCHAIN/bin:$PATH" ;;
+    esac
 fi
 
 export CC="${CROSS_COMPILE}gcc"
@@ -59,8 +63,8 @@ export LDFLAGS="--sysroot=$SYSROOT -B$SYSROOT/usr/lib/aarch64-linux-gnu -L$SYSRO
 
 export CMAKE_TOOLCHAIN_FILE="$TOOLS_DIR/cmake/aarch64-m2-debian-toolchain.cmake"
 
-alias m2-gcc='aarch64-none-linux-gnu-gcc --sysroot=$SYSROOT'
-alias m2-g++='aarch64-none-linux-gnu-g++ --sysroot=$SYSROOT'
+alias m2-gcc='$CC --sysroot="$SYSROOT"'
+alias m2-g++='$CXX --sysroot="$SYSROOT"'
 
 echo "M2 Debian App SDK environment ready"
 echo "  TOOLS_DIR=$TOOLS_DIR"

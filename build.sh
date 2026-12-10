@@ -22,7 +22,8 @@ export TOPDIR="$QPI_SDK_TOPDIR"
 # ---------------------------------------------------------------------------
 # 应用交叉编译环境变量
 # ---------------------------------------------------------------------------
-export SYSROOT="$QPI_SDK_TOPDIR/tools/sysroot"
+export QPI_SYSROOT="$(realpath -m "${QPI_SYSROOT:-$QPI_SDK_TOPDIR/prebuilds/debian-sysroot}")"
+export SYSROOT="$QPI_SYSROOT"
 export CMAKE_TOOLCHAIN_FILE="$QPI_SDK_TOPDIR/tools/cmake/aarch64-m2-debian-toolchain.cmake"
 export ARCH="arm64"
 
@@ -90,7 +91,7 @@ export CPPFLAGS="$CFLAGS"
 export LDFLAGS="--sysroot=$SYSROOT -B$SYSROOT/usr/lib/aarch64-linux-gnu -L$SYSROOT/usr/lib/aarch64-linux-gnu -L$SYSROOT/lib/aarch64-linux-gnu"
 
 QPI_TEMPLATES_DIR="$QPI_SDK_TOPDIR/docs/templates"
-QPI_EXAMPLES_DIR="$QPI_SDK_TOPDIR/docs/examples"
+QPI_PROJECTS_DIR="$QPI_SDK_TOPDIR/projects"
 
 _qpi_available_templates() {
     find "$QPI_TEMPLATES_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%f ' 2>/dev/null
@@ -115,7 +116,7 @@ newapp() {
     esac
 
     local tpl_dir="$QPI_TEMPLATES_DIR/$template"
-    local dst_dir="$QPI_EXAMPLES_DIR/$name"
+    local dst_dir="$QPI_PROJECTS_DIR/$name"
     if [ ! -d "$tpl_dir" ]; then
         echo "ERROR: 模板不存在: $template"
         echo "可用模板: $(_qpi_available_templates)"
@@ -175,7 +176,7 @@ buildapp() {
     if [[ "$app_dir" == "$QPI_TEMPLATES_DIR"/* ]]; then
         echo "ERROR: 这是模板目录，不能直接编译: $app_dir"
         echo "请先创建应用: newapp <应用名> <模板名>"
-        echo "例如: newapp demo_gpio gpio && buildapp $QPI_EXAMPLES_DIR/demo_gpio"
+        echo "例如: newapp demo_gpio gpio && buildapp $QPI_PROJECTS_DIR/demo_gpio"
         return 1
     fi
 
@@ -191,7 +192,12 @@ buildapp() {
     fi
 
     if [ -f "$app_dir/CMakeLists.txt" ]; then
-        (cd "$app_dir" && cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE="$CMAKE_TOOLCHAIN_FILE" && cmake --build build) || return 1
+        local app_key build_dir
+        app_key="$(printf '%s\n' "$app_dir" "$QPI_SYSROOT" "${QPI_CROSS_COMPILE:-default}" | sha256sum | cut -c1-12)"
+        build_dir="$QPI_SDK_TOPDIR/build/debian/apps/$(basename "$app_dir")-$app_key"
+        echo "[INFO] Debian 应用构建目录: $build_dir"
+        cmake -S "$app_dir" -B "$build_dir" -DCMAKE_TOOLCHAIN_FILE="$CMAKE_TOOLCHAIN_FILE" || return 1
+        cmake --build "$build_dir" || return 1
     elif [ -f "$app_dir/Makefile" ]; then
         (cd "$app_dir" && make) || return 1
     else
@@ -249,12 +255,12 @@ buildm2linux() {
 # ---------------------------------------------------------------------------
 
 # 一键配置构建环境:
-#   1. 系统构建依赖缺失时自动安装 (sudo 密码从 stdin 读: echo '<密码>' | buildenv)
-#   2. prebuilds/base_image 缺失时自动执行 fetch-base-image.sh 下载编译资源包 (~5GB) 并在 tools/sysroot 生成 sysroot
+#   1. 系统构建依赖缺失时自动安装 (sudo 密码只在终端提示中直接输入)
+#   2. 下载 prebuilds/base_image；单独向选定的 Debian sysroot 提取，避免重复解包
 #   3. 最后执行 build-kernel / build-rootfs 环境校验
 buildenv() {
     local base_img="$QPI_SDK_TOPDIR/prebuilds/base_image"
-    local sysroot_dir="$QPI_SDK_TOPDIR/tools/sysroot"
+    local sysroot_dir="$QPI_SYSROOT"
 
     echo "== [1/4] 检查 / 安装系统构建依赖 (sudo 密码从 stdin 读取) =="
     "$QPI_SDK_TOPDIR/tools/setup-deps.sh" install || {
@@ -267,15 +273,23 @@ buildenv() {
         echo "[OK] base_image 已存在, 跳过下载"
     else
         echo "[INFO] 缺少 base_image, 需下载 Quectel 编译资源包 (~5GB), 开始下载..."
-        "$QPI_SDK_TOPDIR/tools/fetch-base-image.sh" || {
+        "$QPI_SDK_TOPDIR/tools/fetch-base-image.sh" --no-sysroot || {
             echo "[ERROR] base_image 下载/解压失败 (支持断点续传, 可直接重新运行)" >&2
             return 1
         }
     fi
 
     echo "== [3/4] 检查应用编译 sysroot =="
-    if [ -d "$sysroot_dir" ] && [ -n "$(ls -A "$sysroot_dir" 2>/dev/null)" ]; then
+    if [ -s "$sysroot_dir/var/lib/dpkg/status" ] && [ -f "$sysroot_dir/usr/include/stdio.h" ]; then
         echo "[OK] sysroot 已存在, 跳过提取"
+    elif [ -e "$sysroot_dir" ] || [ -L "$sysroot_dir" ]; then
+        echo "[ERROR] sysroot 不完整，保留原目录，请先检查/备份: $sysroot_dir" >&2
+        return 1
+    elif [ "$sysroot_dir" = "$QPI_SDK_TOPDIR/prebuilds/debian-sysroot" ] &&
+                 { [ -e "$QPI_SDK_TOPDIR/tools/sysroot" ] || [ -L "$QPI_SDK_TOPDIR/tools/sysroot" ] ||
+                     [ -e "$QPI_SDK_TOPDIR/prebuilds/sysroot" ] || [ -L "$QPI_SDK_TOPDIR/prebuilds/sysroot" ]; }; then
+        echo "[ERROR] 检测到旧 sysroot，请先运行 bash tools/migrate-sdk-layout.sh --apply；不会自动复制或覆盖。" >&2
+        return 1
     elif [ -f "$base_img/rootfs.img" ]; then
         echo "[INFO] 从 base_image/rootfs.img 提取 sysroot ..."
         "$QPI_SDK_TOPDIR/tools/extract-sysroot.sh" "$base_img/rootfs.img" "$sysroot_dir" || {
@@ -328,11 +342,11 @@ buildmenuconfig() {
 }
 
 builddefconfig() {
-    make -f "$QPI_SDK_TOPDIR/tools/kernel-Makefile" defconfig
+    "$QPI_SDK_TOPDIR/tools/build-kernel.sh" defconfig
 }
 
 buildsavedefconfig() {
-    make -f "$QPI_SDK_TOPDIR/tools/kernel-Makefile" savedefconfig
+    "$QPI_SDK_TOPDIR/tools/build-kernel.sh" savedefconfig
 }
 
 # ---------------------------------------------------------------------------

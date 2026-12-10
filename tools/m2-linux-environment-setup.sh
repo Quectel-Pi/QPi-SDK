@@ -16,7 +16,7 @@ _QPI_M2_LINUX_TOP="$(cd "$_QPI_M2_LINUX_TOOLS_DIR/.." && pwd)"
 if [[ -n "${QPI_M2_LINUX_SDK:-}" ]]; then
     _QPI_M2_LINUX_ROOT="$QPI_M2_LINUX_SDK"
 else
-    _QPI_M2_LINUX_ROOT="$_QPI_M2_LINUX_TOP/tools/m2-linux-sdk"
+    _QPI_M2_LINUX_ROOT="$_QPI_M2_LINUX_TOP/prebuilds/m2-linux-sdk"
 fi
 
 if [[ -f "$_QPI_M2_LINUX_ROOT/host/environment-setup" ]]; then

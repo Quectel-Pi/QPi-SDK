@@ -16,24 +16,28 @@ SDK 支持 VS Code 插件开发：
 
 ## 目录结构
 
+完整规则见 [目录职责、命名与清理规范](docs/directory-layout.md)，包括每个目录放什么、是否提交 Git、如何生成和哪些内容不能删除。旧目录检查/迁移使用 `bash tools/migrate-sdk-layout.sh --check` / `--apply`，不会联网或覆盖已有资源。
+
 ```
-ai_sdk/
+QPi-SDK/
 ├── kernel/               # 内核源码 (6.1.118) + 编译产物
 ├── overlay/              # 按系统分开的输入覆盖目录
 │   ├── overlay-debian/   # M2 Debian/既有流程的应用层文件覆盖 + 设备树 overlays
 │   └── overlay-linux/    # M2-Linux 快速固件专用 rootfs overlay（与 Debian 完全分开）
-├── prebuilds/            # 仅存放下载的固件包及解出的固件分区，不放工具或编译产物
+├── prebuilds/            # 下载的固件、应用 SDK 压缩包及解压内容，不放编译产物
+│   ├── m2_buildroot_sdk.tar.gz # M2-Linux 应用 SDK 下载缓存
+│   ├── m2-linux-sdk/     #   解压并重定位后的 Buildroot 应用工具链
 │   ├── base_image/       #   固件底包 (rootfs.img/boot.img/parameter.txt 等)
+│   ├── debian-sysroot/   #   Debian 应用开发根文件系统（自动提取，可补齐开发包）
 │   ├── downloads/m2-linux-350V01/ # M2-Linux 在线下载的原始固件包
 │   ├── m2-linux-350V01-base/ #   解压后的 M2-Linux 分区基线（本地忽略）
 │   └── ...               #   其他从网络下载/解出的固件分区基线
 ├── build/m2-linux/kernel/ # M2-Linux 内核独立编译输出（源码使用本仓库 kernel/）
 ├── build/m2-linux/app_demo/ # M2-Linux demo 应用最终产物（平铺）
 ├── build/m2-linux/firmware/ # M2-Linux 最终固件产物（平铺）
+├── build/debian/apps/    # Debian CMake 应用独立构建目录（工程名 + 路径摘要）
 ├── tools/                # ★ 工具与脚本
-│   ├── m2-linux-sdk/     #   （本地初始化）M2-Linux Buildroot 应用工具链
 │   ├── m2-linux-host-tools/ # e2fsck 1.47 及其运行库
-│   ├── sysroot/          #   从 Debian 固件 rootfs 提取的本地应用编译 sysroot
 │   ├── build-kernel.sh   #   内核编译打包 (kernel/boot/overlays/all/pack/check/clean)
 │   ├── build-rootfs.sh   #   应用层 overlay 打包 (apply/remove/extract/repack)
 │   ├── gen-package-file.sh   # 按 parameter.txt 生成固件打包清单 package-file
@@ -41,8 +45,9 @@ ai_sdk/
 │   ├── environment-setup.sh  # 交叉编译环境
 │   ├── cmake/            #   CMake toolchain
 │   ├── boot/ pack_tools/ #   FIT/固件打包工具
-│   └── kernel-Makefile   #   make menuconfig 等入口
+│   └── migrate-sdk-layout.sh # 旧 sysroot 目录检查/迁移，不覆盖数据
 ├── toolchains/           # 工具链: 内核 Linaro 10.3 + M2 Debian rootfs wrapper
+├── projects/             # 用户应用源码；newapp 默认在这里创建工程
 ├── skills/               # AI skills (sdk-build/flash/overlays/board-test)
 ├── docs/                 # 文档、examples/templates 参考、M2-Linux App SDK 说明
 ├── build.sh              # source 后注册 build* 命令，并导出交叉编译变量
@@ -52,11 +57,11 @@ ai_sdk/
 ## 推荐入口：source build.sh
 
 ```bash
-cd /home/q/work/test/ai_sdk
+cd /path/to/QPi-SDK
 source build.sh
 
 newapp myapp           # 从模板创建应用
-buildapp docs/examples/myapp   # 编译应用
+buildapp projects/myapp   # 编译应用
 buildm2linuxapp docs/examples/m2-linux-smoke  # 使用 M2-Linux/Buildroot 工具链编译
 buildm2linux prepare      # 检查 350V01 基线，准备增删文件目录
 buildm2linux              # 本仓库内核/配套模块 + rootfs 定制打包
@@ -75,7 +80,7 @@ buildclean              # 清理构建产物
 
 `source build.sh` 会导出 `SYSROOT`、`TOOLCHAIN`、`CMAKE_TOOLCHAIN_FILE`、`CROSS_COMPILE`、`CC/CXX` 等变量，后续进入 app 工程可直接 `make` 或运行 CMake。
 
-M2 Debian 应用开发默认使用 `toolchains/m2-debian-rootfs-toolchain/`：它通过 qemu/binfmt 运行 `tools/sysroot` 内的 Debian GCC 14.2 + binutils 2.44，和 `RK_DEBIAN_TRIXIE=y` 的 rootfs.img/glibc 2.41 匹配。内核编译仍使用官方源码树同款 Linaro `aarch64-none-linux-gnu` 10.3 工具链。
+M2 Debian 应用开发默认使用 `toolchains/m2-debian-rootfs-toolchain/`：它通过 qemu/binfmt 运行 `prebuilds/debian-sysroot` 内的 Debian GCC 14.2 + binutils 2.44，和 `RK_DEBIAN_TRIXIE=y` 的 rootfs.img/glibc 2.41 匹配。内核编译仍使用官方源码树同款 Linaro `aarch64-none-linux-gnu` 10.3 工具链。`QPI_SYSROOT` 可覆盖 Debian sysroot；buildenv、提取器、工具链补齐、wrapper、环境脚本及 CMake 使用同一选择。它不是 M2-Linux SDK 的覆盖变量。
 
 ### M2-Linux（Buildroot）基线增量固件
 
@@ -97,6 +102,11 @@ rootfs 文件改动位于 `overlay/overlay-linux/`，目录结构对应 rootfs �
 
 ### 应用工具链初始化与修复
 
+M2-Linux / Buildroot 应用工具链首次使用运行 `bash tools/setup-m2-linux-sdk.sh`，自动从
+https://developer.quectel.com/doc/files/m2_buildroot_sdk.tar.gz 下载、校验，压缩包及解压后的工具链统一放在 prebuilds 下。
+下载地址及 SHA256 在 [初始化脚本](tools/setup-m2-linux-sdk.sh) 顶部配置；离线包及镜像设置见
+[M2-Linux 应用 SDK](docs/m2-linux-app-sdk/README.md)。此入口不修改 Debian 工具链。
+
 官方 rootfs 是运行时底包，不保证包含 GCC/G++。`buildenv` 和 sysroot 提取流程会调用
 `tools/setup-app-toolchain.sh`，按底包 cpp-14 版本下载配套 Debian arm64 GCC/G++、
 Binutils 2.44 及缺失依赖，解包到 sysroot，补齐入口链接并验证 C/C++ 编译链接。
@@ -110,7 +120,7 @@ Binutils 2.44 及缺失依赖，解包到 sysroot，补齐入口链接并验证 
 source build.sh
 bash tools/setup-app-toolchain.sh          # 补齐工具链；已有且验证通过则跳过
 bash tools/setup-app-toolchain.sh --check  # 只检查，并编译链接 C/C++ 测试程序
-buildapp docs/examples/myapp              # 换成实际应用目录
+buildapp projects/myapp                   # 换成实际应用目录
 ```
 
 若缺少宿主依赖或 QEMU，请先运行 `buildenv`，或安装依赖并启用 qemu-aarch64 binfmt。
@@ -175,7 +185,7 @@ source build.sh
 # 或 CMake 工程: -DCMAKE_TOOLCHAIN_FILE=tools/cmake/aarch64-m2-debian-toolchain.cmake
 ```
 
-Makefile 示例默认按当前目录结构查找 `tools/sysroot` 和 `toolchains/`。
+Makefile 示例默认按当前目录结构查找 `prebuilds/debian-sysroot` 和 `toolchains/`。
 
 应用工具链选择顺序：`QPI_CROSS_COMPILE` 显式指定 > SDK 内置 M2 Debian rootfs wrapper > 宿主 `aarch64-linux-gnu-` > SDK 自带 Linaro 10.3。普通应用建议保持默认；只有调试旧 sysroot 或特殊工具链时再设置 `QPI_CROSS_COMPILE`。
 
@@ -192,17 +202,18 @@ Makefile 示例默认按当前目录结构查找 `tools/sysroot` 和 `toolchains
 ### 方式 A：用 SDK 命令（推荐）
 
 ```bash
-cd /home/q/work/test/ai_sdk
+cd /path/to/QPi-SDK
 source build.sh
 
 # 1. 创建应用（从 hello 模板复制，已替换项目名/打印内容）
 newapp myapp
 
 # 2. 编译应用（自动识别 Makefile/CMake）
-buildapp docs/examples/myapp
+buildapp projects/myapp
 
 # 3. 产物
-#    docs/examples/myapp/myapp   (aarch64 可执行文件)
+#    CMake: build/debian/apps/myapp-<路径摘要>/myapp
+#    Makefile: 由工程规则决定，通常是 projects/myapp/myapp
 ```
 
 指定模板：`newapp myapp gpio`，可用模板：hello / gpio / serial / pwm / i2c / camera / network / thread / sysinfo / rtc / nvme / pcie。
@@ -211,7 +222,7 @@ buildapp docs/examples/myapp
 
 ```bash
 make newapp NAME=myapp          # 创建
-make app DIR=docs/examples/myapp # 编译
+make app DIR=projects/myapp # 编译
 ```
 
 ### 方式 C：手动创建
@@ -219,7 +230,7 @@ make app DIR=docs/examples/myapp # 编译
 在任意目录建 `main.c` + `Makefile`（参考 `docs/templates/hello/`），然后：
 
 ```bash
-cd /home/q/work/test/ai_sdk
+cd /path/to/QPi-SDK
 source build.sh
 buildapp <你的工程目录>
 ```
@@ -235,8 +246,8 @@ int main(void) {
 
 ```makefile
 # Makefile 示例
-CC      ?= aarch64-none-linux-gnu-gcc
-SYSROOT ?= /home/q/work/test/QPi-SDK/tools/sysroot
+CC      := $(if $(filter default,$(origin CC)),aarch64-linux-gnu-gcc,$(CC))
+SYSROOT ?= $(QPI_SDK_TOPDIR)/prebuilds/debian-sysroot
 CFLAGS  ?= --sysroot=$(SYSROOT) -I$(SYSROOT)/usr/include
 LDFLAGS ?= --sysroot=$(SYSROOT) -L$(SYSROOT)/usr/lib/aarch64-linux-gnu
 TARGET = myapp
@@ -270,7 +281,7 @@ external/rkwifibt 仅保留配套固件。模块和固件均回读校验，不�
 升级必须同时更新 U-Boot 和 boot，不能仅烧录 boot 分区。
 详见 [同步记录与发布回归要求](docs/upstream-sync.md)。
 
-**本地资源不提交**：`prebuilds/`、`sources/` 和 `demo/` 整目录被忽略。`prebuilds/` 只放下载的固件与分区，`build/` 只放编译产物。内核改动必须提交到本仓库 `kernel/`，不能仅留在忽略的 `sources/` 中；第三方源码分发需按各自许可证和团队授权审查。
+**本地资源不提交**：`prebuilds/`、`sources/` 和 `demo/` 整目录被忽略。`prebuilds/` 放下载的固件、应用 SDK 归档及解压内容，`build/` 只放编译产物。内核改动必须提交到本仓库 `kernel/`，不能仅留在忽略的 `sources/` 中；第三方源码分发需按各自许可证和团队授权审查。
 
 ## 打包清单 package-file
 

@@ -3,7 +3,7 @@
 set -euo pipefail
 export LC_ALL=C
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SYSROOT="$(realpath "${QPI_SYSROOT:-$ROOT/tools/sysroot}")"
+SYSROOT="$(realpath -m "${QPI_SYSROOT:-$ROOT/prebuilds/debian-sysroot}")"
 MODE="${1:-install}"
 case "$MODE" in install|--check|--plan) ;; *) echo "用法: bash $0 [install|--check|--plan]" >&2; exit 2 ;; esac
 fail() { echo "[ERROR] $*" >&2; exit 1; }

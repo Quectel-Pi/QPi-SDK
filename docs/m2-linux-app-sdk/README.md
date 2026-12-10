@@ -9,20 +9,29 @@
 `buildroot/output/rockchip_rk3576_quectel_pi_m2/host/`。上游可分发包为
 `aarch64-buildroot-linux-gnu_sdk-buildroot.tar.gz`（GCC 13.3，目标 sysroot 内含 Buildroot 配置的库）。
 
-当前仓库不把约 364 MB 的压缩工具链提交进 Git；先取得匹配的二进制工具链包，再通过初始化脚本解包到本地忽略目录
-`tools/m2-linux-sdk/`，脚本会执行 SDK 自带的 `relocate-sdk.sh`。`prebuilds/` 仅保留下载的固件包及解出的固件分区：
+工具链从 https://developer.quectel.com/doc/files/m2_buildroot_sdk.tar.gz 下载（302,220,566 字节，约 288 MiB）。
+**下载地址和固定 SHA256 配置在 [初始化脚本](../../tools/setup-m2-linux-sdk.sh) 顶部的 `DEFAULT_URL` / `DEFAULT_SHA256`。**
+无参数运行时自动下载、校验、解压到本地忽略目录 `prebuilds/m2-linux-sdk/`，并执行 SDK 自带的 `relocate-sdk.sh`。
+下载缓存为 `prebuilds/m2_buildroot_sdk.tar.gz`；临时解压目录也在 `prebuilds/`，不提交 Git：
 
 ```bash
-# 先将二进制工具链包放到 tools/ 下；不需要完整 Buildroot 源码
+# 首次自动下载、校验、解压和重定位；不需要完整 Buildroot 源码
 bash tools/setup-m2-linux-sdk.sh
+# 离线安装也可显式提供工具链归档
 bash tools/setup-m2-linux-sdk.sh /path/to/aarch64-buildroot-linux-gnu_sdk-buildroot.tar.gz
 ```
 
-在其他机器上，把 SDK 包放在可访问位置并传入其路径，或设置
-`QPI_M2_LINUX_SDK_ARCHIVE`。初始化不会修改 Debian 工具链或 Debian 底包。
+默认发布包 SHA256 为 `adffdddf05d02aa178da37dbf4ff93a82eb266f522a50f5cdf74933340f70d2e`，来自本次 HTTPS 下载实测，不是独立签名。
+发布包更新时需要同步核实并更新摘要，不跳过校验。可用 `QPI_M2_LINUX_SDK_URL` 和
+`QPI_M2_LINUX_SDK_SHA256` 同时指定镜像地址与摘要。离线包可通过参数或
+`QPI_M2_LINUX_SDK_ARCHIVE` 指定，摘要为可选；显式包不存在时直接报错，不偷偷下载替代。
+兼容 prebuilds 下旧名称 `aarch64-buildroot-linux-gnu_sdk-buildroot.tar.gz` 本地包。
+已有完整安装时不下载，仍执行重定位以支持仓库移动；不完整安装不会被覆盖。
+初始化不会修改 Debian 工具链、Debian 底包或其他备份 SDK 目录。
 
 如果已经单独解压并 relocate 了 Buildroot SDK，可跳过初始化，将 `QPI_M2_LINUX_SDK` 指向其根目录。
-未设置该变量时只使用仓库本地 `tools/m2-linux-sdk/`，不会回退到开发者个人目录。仓库没有配置工具链包下载地址，需要团队另行提供该二进制包；这不涉及完整 Buildroot/U-Boot 源码构建。
+未设置该变量时只使用仓库本地 `prebuilds/m2-linux-sdk/`，不会回退到开发者个人目录；外部 SDK 移动后需自行运行其 relocate 脚本。
+这不涉及完整 Buildroot/U-Boot 源码构建。
 
 ## 编译应用
 
@@ -74,7 +83,7 @@ adb shell /tmp/m2_linux_smoke
 | 操作 | M2-Debian（现有默认） | M2-Linux（新增显式入口） |
 |---|---|---|
 | 应用构建 | `buildapp <目录>` | `buildm2linuxapp <目录>` |
-| 工具链 / sysroot | `tools/sysroot` + Debian GCC 14.2 | 独立 Buildroot SDK + GCC 13.3 |
+| 工具链 / sysroot | `prebuilds/debian-sysroot` + Debian GCC 14.2 | `prebuilds/m2-linux-sdk` 独立 SDK + GCC 13.3 |
 | 根文件系统 | `prebuilds/base_image/` 的 Debian 镜像 | 上游 Buildroot 镜像；不经过当前 Debian `overlay/overlay-debian/` 打包流程 |
 | 应用缓存/产物 | 项目现有输出规则 | 最终产物平铺在 `build/m2-linux/app_demo/` |
 

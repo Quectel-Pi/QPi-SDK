@@ -78,7 +78,9 @@ AIC8800 的 BT 上电由 `aicbsp` 经 `WIFI,poweren_gpio`(GPIO2_B3) 控制，
 
 ## 3. 使用
 
-```bash
+以下是用法说明，尖括号为占位符，不能直接复制执行。先核对目标板帮助；密码只在用户终端输入，不通过 AI 对话、命令参数或日志转送。
+
+```text
 # Wi-Fi（Debian，nmcli 后端）
 qpi-config wifi scan
 qpi-config wifi connect <SSID> [passwd]
@@ -116,7 +118,7 @@ rfkill list            # 看 bluetooth rfkill 是否 soft-block
 `Error: unknown connection 'Quectel-Internal'.`（**不是**网络连不上）。
 
 **开放网络正确连法**（两条任选）：
-```bash
+```text
 # ① 先用 nmcli 建一个连接，再 up
 nmcli connection add type wifi con-name QPI-Open ifname wlan0 ssid <SSID>
 nmcli connection up QPI-Open
