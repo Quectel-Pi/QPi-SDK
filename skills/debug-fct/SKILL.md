@@ -154,7 +154,7 @@ cat /proc/sys/kernel/dmesg_restrict       # =1 时需 root
 
 1. **别把 BT 串口当 console**：BT = `/dev/ttyS4`（pinmap 的 BT_UART4），console = `ttyFIQ0`。
 2. **`qpi-config usb0 host` 之后 ADB 没了** —— reboot 前记得改回 peripheral。
-3. **`upgrade_tool EF` 会毁掉 update_bak 黄金包**，量产机器上禁用。
+3. **不要仅凭 `upgrade_tool EF` 这个命令名推断擦除范围，也不要在量产设备上试执行**；本仓库没有该命令针对各工具版本的范围说明，先查对应版本帮助或厂商文档。本仓库当前 Debian package-file 将缺失的 `backup` / `ota_bak` 标记为 `RESERVED`，M2-Linux 350V01 也不提供已验证的黄金包恢复流程；不能把某块板上的历史分区描述当成当前包或备份能力，详见 [固件恢复边界](../firmware-recovery/SKILL.md)。
 4. **`dmesg` 读不到**：rootfs 安全加固设了 `kernel.dmesg_restrict=1`；用 root 或 `sudo dmesg`。
 5. **`AT` 回显格式**：ERROR 路径不要带响应体（自己加指令时照此实现）。
 6. **产测结果持久化**：FCT 结果写文件（`fct_record()`），改产测逻辑时保持这个行为，

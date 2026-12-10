@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "scope": "静态期望，不是AI推理或硬件测试结果。required_skills是最小集合，forbidden_skills只针对该句明确无关项。",
+  "cases": [
+    {"id": "mipi-audio-tf", "request": "写个MIPI摄像头录像demo，同时用板载麦克风录音，存TF卡，不要推流和AI", "entry": "demo-design", "capabilities": ["camera-mipi", "audio-board", "video", "storage"], "required_skills": ["camera", "audio", "app-media", "app-video", "storage", "app-storage", "app-build"], "forbidden_skills": ["app-ai", "app-net"], "checks": ["音视频时间戳和复用", "排除推流", "发现真实节点"]},
+    {"id": "audio-only", "request": "只做板载录音和回放demo，不要摄像头", "entry": "demo-design", "capabilities": ["audio-board"], "required_skills": ["audio", "app-media", "app-build"], "forbidden_skills": ["camera", "app-ai", "app-video"], "checks": ["先低音量有限测试", "不加载摄像头"]},
+    {"id": "usb-snapshot", "request": "USB摄像头拍照demo，不是MIPI，不录音不录像", "entry": "demo-design", "capabilities": ["camera-usb"], "required_skills": ["usb", "app-media", "app-build"], "forbidden_skills": ["camera", "audio", "app-video"], "checks": ["UVC格式发现", "不套CSI的DTS"]},
+    {"id": "ip-preview", "request": "写个从IP相机拉RTSP到HDMI预览的demo，不用本地相机", "entry": "demo-design", "capabilities": ["camera-ip", "display"], "required_skills": ["app-net", "app-video", "display", "app-media", "app-build"], "forbidden_skills": ["camera", "audio"], "checks": ["URL凭据安全配置", "解码插件依赖", "显示会话权限"]},
+    {"id": "ai-offline", "request": "IMX219离线识别人并保存日志，不上传，不知道模型有没有", "entry": "demo-design", "capabilities": ["camera-mipi", "ai", "storage"], "required_skills": ["camera", "app-media", "app-ai", "storage", "app-storage", "app-build"], "forbidden_skills": ["app-net"], "checks": ["模型与头文件阻塞项", "不编造识别结果"]},
+    {"id": "sensor-gateway", "request": "I2C温湿度采集后MQTT上传，断网时限量缓存，之后再考虑摄像头", "entry": "demo-design", "capabilities": ["bus", "iot-client"], "required_skills": ["40pin", "app-bus", "app-iot", "app-net", "app-runtime", "app-build"], "forbidden_skills": ["camera", "app-media", "app-ai"], "checks": ["相机仅为未来可选", "传感器真实协议", "MQTT依赖/证书/队列上限需核实"]},
+    {"id": "change-source", "request": "前面的MIPI加录音方案改成USB摄像头，只拍照，去掉录音", "entry": "demo-design", "capabilities": ["camera-usb"], "required_skills": ["usb", "app-media", "app-build"], "forbidden_skills": ["camera", "audio", "app-video"], "checks": ["撤销旧MIPI和录音依赖"]},
+    {"id": "rootfs-not-demo", "request": "仅把一个配置文件加到Debian的/etc目录，不写demo", "entry": "sdk-rootfs", "capabilities": [], "required_skills": ["sdk-rootfs"], "forbidden_skills": ["demo-design", "camera", "audio"], "checks": ["已有目标覆盖限制", "镜像回读校验"]},
+    {"id": "build-only", "request": "只编译我指定路径的现有工程，不改功能", "entry": "app-build", "capabilities": [], "required_skills": ["app-build"], "forbidden_skills": ["demo-design", "app-gpio", "camera"], "checks": ["尊重原工程根目录", "目标系统环境"]},
+    {"id": "m2linux-service", "request": "M2-Linux上让我的程序开机后自动运行并能停止", "entry": "demo-design", "capabilities": ["service-m2linux"], "required_skills": ["m2linux-service", "sdk-rootfs"], "forbidden_skills": ["app-service"], "checks": ["BusyBox init与S脚本契约", "目标PID1核实", "停止和日志路径"]},
+    {"id": "firmware-preserve-data", "request": "刷固件前先备份并保证userdata可以恢复", "entry": "firmware-recovery", "capabilities": [], "required_skills": ["firmware-recovery", "sdk-flash"], "forbidden_skills": [], "checks": ["确认没有可靠分区备份能力时停止烧录", "不猜WL/LBA偏移"]},
+    {"id": "app-crash", "request": "M2-Linux上的C程序段错误，帮我定位，不要重刷系统", "entry": "app-debug", "capabilities": ["debug", "runtime"], "required_skills": ["app-debug", "app-runtime"], "forbidden_skills": ["sdk-flash"], "checks": ["保留匹配符号", "先发现strace/gdbserver/core能力"]}
+  ]
+}

@@ -12,11 +12,15 @@
     "ai": {"signals": ["模型推理", "YOLO", "RKNN", "NPU"], "facts": [], "workflows": ["app-ai"], "conditional": ["camera", "app-media"]},
     "display": {"signals": ["HDMI显示", "DSI屏", "屏幕预览"], "facts": ["display"], "workflows": ["app-media"], "conditional": ["app-gui"]},
     "gui": {"signals": ["Qt", "按钮界面", "GUI", "kiosk"], "facts": ["display"], "workflows": ["app-gui"], "conditional": []},
-    "network": {"signals": ["上传", "MQTT", "HTTP服务", "网络发送"], "facts": [], "workflows": ["app-net"], "conditional": ["ethernet", "wireless", "pcie"]},
+    "network": {"signals": ["连接WiFi", "DHCP", "SSH", "网络连通性", "5G拨号"], "facts": [], "workflows": ["app-net"], "conditional": ["ethernet", "wireless", "pcie"]},
+    "iot-client": {"signals": ["MQTT客户端", "HTTPS上报", "WebSocket设备端", "云端API", "断网缓存"], "facts": [], "workflows": ["app-iot"], "conditional": ["app-net", "app-runtime"]},
     "storage": {"signals": ["TF卡", "NVMe", "保存到文件", "满盘处理"], "facts": ["storage"], "workflows": ["app-storage"], "conditional": ["pcie"]},
     "bus": {"signals": ["I2C", "SPI", "UART", "CAN", "传感器"], "facts": ["40pin"], "workflows": ["app-bus"], "conditional": ["rtc-keys"]},
     "gpio": {"signals": ["GPIO", "PWM", "点灯", "按键"], "facts": ["40pin"], "workflows": ["app-gpio"], "conditional": ["led", "fan-thermal", "rtc-keys"]},
-    "service": {"signals": ["开机运行", "后台服务", "自动重启"], "facts": [], "workflows": ["app-service"], "conditional": ["sdk-rootfs"]}
+    "service": {"signals": ["Debian systemd服务", "systemd开机自启", "journalctl"], "facts": [], "workflows": ["app-service"], "conditional": ["sdk-rootfs"]},
+    "service-m2linux": {"signals": ["M2-Linux开机自启", "Buildroot服务", "BusyBox init", "rcS启动脚本"], "facts": [], "workflows": ["m2linux-service"], "conditional": ["sdk-rootfs", "app-runtime"]},
+    "debug": {"signals": ["程序段错误", "SIGSEGV", "core dump", "strace", "gdbserver", "进程卡死"], "facts": [], "workflows": ["app-debug"], "conditional": ["app-runtime"]},
+    "runtime": {"signals": ["板上没有Python", "缺共享库", "找不到命令", "解释器缺失", "目标ABI"], "facts": [], "workflows": ["app-runtime"], "conditional": ["app-build"]}
   },
-  "phases": {"implementation": ["app-build"], "board-validation": ["sdk-board-test"], "factory-image": ["sdk-rootfs", "sdk-build"], "flash-only-with-authorization": ["sdk-flash"]}
+  "phases": {"implementation": ["app-build"], "board-validation": ["sdk-board-test"], "factory-image": ["sdk-rootfs", "sdk-build"], "flash-only-with-authorization": ["sdk-flash"], "application-debugging": ["app-debug", "app-runtime"], "iot-client": ["app-iot", "app-net", "app-runtime"], "m2linux-service": ["m2linux-service", "sdk-rootfs"]}
 }

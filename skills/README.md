@@ -1,6 +1,6 @@
 # Quectel PI M2 SDK 技能库
 
-**39 个技能，保留一级标准目录，按职责分层、按需加载。**
+**45 个技能，保留一级标准目录，按职责分层、按需加载。**
 入口是 [qpi-sdk-index](qpi-sdk-index/SKILL.md)；“写一个 demo / 做一个应用”由
 [demo-design](demo-design/SKILL.md) 组合多个技能，不需要用户记住技能名称。
 
@@ -22,9 +22,9 @@ AI 应识别“视频采集＋音频采集＋复用/同步＋存储”，读取 
 | 层 | 技能 |
 |---|---|
 | 入口与准备 | [qpi-sdk-index](qpi-sdk-index/SKILL.md)、[demo-design](demo-design/SKILL.md)、[sdk-env](sdk-env/SKILL.md)、[sdk-dual-system](sdk-dual-system/SKILL.md) |
-| 构建部署 | [app-build](app-build/SKILL.md)、[sdk-build](sdk-build/SKILL.md)、[sdk-rootfs](sdk-rootfs/SKILL.md)、[sdk-devicetree](sdk-devicetree/SKILL.md)、[sdk-overlays](sdk-overlays/SKILL.md)、[sdk-flash](sdk-flash/SKILL.md)、[sdk-board-test](sdk-board-test/SKILL.md) |
-| 应用开发 | [app-gpio](app-gpio/SKILL.md)、[app-bus](app-bus/SKILL.md)、[app-media](app-media/SKILL.md)、[app-video](app-video/SKILL.md)、[app-ai](app-ai/SKILL.md)、[app-net](app-net/SKILL.md)、[app-storage](app-storage/SKILL.md)、[app-service](app-service/SKILL.md) |
-| 进阶与排障 | [kernel-driver](kernel-driver/SKILL.md)、[app-gui](app-gui/SKILL.md)、[performance](performance/SKILL.md)、[project-cookbook](project-cookbook/SKILL.md)、[troubleshoot](troubleshoot/SKILL.md) |
+| 构建部署与恢复 | [app-build](app-build/SKILL.md)、[sdk-build](sdk-build/SKILL.md)、[sdk-rootfs](sdk-rootfs/SKILL.md)、[sdk-devicetree](sdk-devicetree/SKILL.md)、[sdk-overlays](sdk-overlays/SKILL.md)、[sdk-flash](sdk-flash/SKILL.md)、[firmware-recovery](firmware-recovery/SKILL.md)、[sdk-board-test](sdk-board-test/SKILL.md) |
+| 应用开发与运行 | [app-gpio](app-gpio/SKILL.md)、[app-bus](app-bus/SKILL.md)、[app-media](app-media/SKILL.md)、[app-video](app-video/SKILL.md)、[app-ai](app-ai/SKILL.md)、[app-net](app-net/SKILL.md)、[app-iot](app-iot/SKILL.md)、[app-storage](app-storage/SKILL.md)、[app-service](app-service/SKILL.md)、[m2linux-service](m2linux-service/SKILL.md)、[app-runtime](app-runtime/SKILL.md)、[app-debug](app-debug/SKILL.md) |
+| 进阶、排障与质量 | [kernel-driver](kernel-driver/SKILL.md)、[app-gui](app-gui/SKILL.md)、[performance](performance/SKILL.md)、[project-cookbook](project-cookbook/SKILL.md)、[troubleshoot](troubleshoot/SKILL.md)、[skills-selfcheck](skills-selfcheck/SKILL.md) |
 | 硬件事实 | [peripherals-overview](peripherals-overview/SKILL.md)、[40pin](40pin/SKILL.md)、[audio](audio/SKILL.md)、[camera](camera/SKILL.md)、[display](display/SKILL.md)、[ethernet](ethernet/SKILL.md)、[fan-thermal](fan-thermal/SKILL.md)、[led](led/SKILL.md)、[pcie](pcie/SKILL.md)、[power-pm](power-pm/SKILL.md)、[rtc-keys](rtc-keys/SKILL.md)、[storage](storage/SKILL.md)、[usb](usb/SKILL.md)、[wireless](wireless/SKILL.md)、[debug-fct](debug-fct/SKILL.md) |
 
 职责边界：入口只路由；demo-design 编排；app-* 讲开发工作流；外设分册保存硬件事实；

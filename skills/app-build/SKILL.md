@@ -27,6 +27,7 @@ metadata:
 
 - Debian 应用优先使用 rootfs GCC 14 wrapper；核实 CC/CXX、SYSROOT、CMAKE_TOOLCHAIN_FILE 及实际缓存。**不要硬编码内核用的 aarch64-none-linux-gnu-gcc 绕过 wrapper**。
 - source build.sh 不会安装缺失的工具链或补齐开发包；缺依赖转 [环境准备](../sdk-env/SKILL.md)。
+- 发布版 M2-Linux SDK 的主机工具链另经验证支持 CMake/Ninja、Meson、Autotools/Libtool（记录见 [SDK 对比](../../docs/m2-linux-app-sdk/sdk-comparison-2026-12-10.md)）；但当前 `buildapp` / `buildm2linuxapp` 自动识别流程只覆盖 CMake 与 Makefile。Meson/Autotools 工程须按实际 SDK cross file / `environment-setup` 手动配置交叉构建，不能直接把宿主默认配置当 AArch64 构建。
 - Makefile 应真正使用传入的 CC/CXX、CPPFLAGS/CFLAGS/CXXFLAGS、LDFLAGS/LDLIBS，检查实际编译日志；CC ?= gcc 不保证能覆盖 GNU make 的内建 CC=cc。
 - 已有 CMake 缓存若来自宿主或另一系统，改用新的独立构建目录并显式传所选 toolchain；不靠删除旧目录解决。
 

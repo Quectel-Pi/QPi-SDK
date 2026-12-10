@@ -1,71 +1,99 @@
 ---
 name: sdk-board-test
-description: "在 Quectel M2 板卡上做上板验证/冒烟测试。覆盖：ADB/串口连接板子、部署编译产物（hello 等 app 到 /opt/m2-app）、运行验证输出、检查系统信息（uname/os-release）、外设连通性快速验证（i2cdetect/ls /dev）。当用户说「上板验证」「烧录后测试」「板子冒烟」「adb部署」「跑一下hello」「验证固件」「部署app到板子」时使用。WHEN: board test, smoke test, adb deploy, run on device, verify firmware, 上板验证, 冒烟测试, adb shell. DO NOT USE FOR: 烧录固件（用 sdk-flash skill），编译（用 sdk-build skill）。"
+description: "Quectel PI M2 上板验证与冒烟测试：确认唯一设备与系统，部署编译产物、运行有界测试、查询 qpi-test/qpi-config 实际帮助、检查镜像文件/服务/运行时设备树并记录证据。WHEN: 上板验证, 冒烟测试, adb部署, 运行demo, 验机, qpi-test, 固件验证, 测试报告, board test, smoke test, adb deploy. DO NOT USE FOR: 烧录（sdk-flash）、编译（sdk-build/app-build）、故障根因分析（troubleshoot）。"
 license: MIT
 metadata:
   author: GitHub Copilot
-  version: "1.0.0"
+  version: "2.1.0"
 ---
 
-# Quectel M2 上板验证助手
+# 上板验证：识别目标 → 部署 → 有界测试 → 留证
 
-> 编译完固件烧录后，在板子上快速验证系统是否正常、app 能否运行。
-
-## 前置条件
-
-- 板子已烧录固件并启动（ADB 或串口可达）
-- ADB：`adb devices` 能看到设备
-
-## 工作流程
-
-1. **连接确认**
+## 1. 主机只读确认
 
 ```bash
-adb devices                    # ADB 设备列表
-adb shell uname -a             # 内核版本 (应含 aarch64)
-adb shell cat /etc/os-release  # 系统版本 (Debian)
+adb devices -l
 ```
 
-2. **部署 app 产物**（产物由 app 工程自身 Makefile/CMake 输出）
+存在多个设备、offline/unauthorized 或无法确定目标时停止；不要把默认 adb 目标当 M2。
+选定实际序列号并核实身份（以下变量需由实际枚举结果赋值）：
 
 ```bash
-adb push docs/examples/hello/hello /tmp/hello
-adb shell chmod +x /tmp/hello
-adb shell /tmp/hello           # 运行, 预期输出 "hello from Quectel M2..."
+: "${SERIAL:?请设置已确认的ADB序列号}"
+adb -s "$SERIAL" shell cat /proc/device-tree/compatible
+adb -s "$SERIAL" shell uname -a
+adb -s "$SERIAL" shell cat /etc/os-release
+adb -s "$SERIAL" shell cat /proc/1/comm
 ```
 
-3. **验证固件内容**（确认打包是否生效）
+compatible 应含 quectel,pi-m2-rk3576；系统版本、内核和 PID1 与目标匹配。
+固件 release 文件是否存在先查再读，不把某个私有文件当所有镜像必备。
+USB0 数据线接法、供电和串口参数见 [debug-fct](../debug-fct/SKILL.md) 与 [usb](../usb/SKILL.md)；
+不猜宿主串口名和波特率，不因 ADB 不通就自动切模式或重启。
+
+## 2. 系统基线
 
 ```bash
-# 检查 overlay 是否写入
-adb shell ls /boot/overlays/
-
-# 检查 app 是否安装进 rootfs
-adb shell ls /opt/m2-app/
-
-# 检查内核版本与编译时间
-adb shell uname -a
+adb -s "$SERIAL" shell df -h
+adb -s "$SERIAL" shell free -h
+adb -s "$SERIAL" shell dmesg > board-dmesg.txt
+adb -s "$SERIAL" shell qpi-config --help
+adb -s "$SERIAL" shell qpi-test --help
 ```
 
-4. **外设快速验证**
+工具不存在/帮助选项不同，则先检查文件、该版本用法，不编造子命令。
+仅 PID1 为 systemd 时查询 systemctl --failed；M2-Linux 不套用 systemd 验收。
+qpi-config dump 的子参数以实际帮助为准；频率、温度和状态按需查，不盲跑全部测试。
+
+## 3. 外设测试按需求选择，不默认全量启动
+
+| 对象 | 事实与执行要求 |
+|---|---|
+| 摄像头 | [camera](../camera/SKILL.md) / [usb](../usb/SKILL.md) → [app-media](../app-media/SKILL.md)；先枚举，不硬编码 video 节点；拍摄和预览均有副作用 |
+| 音频 | [audio](../audio/SKILL.md) → app-media；枚举声卡和 mixer，保存原路由/音量，低音量有限测试并恢复 |
+| 显示 | [display](../display/SKILL.md) / [app-gui](../app-gui/SKILL.md)；背光测试不是单纯开关，mode 信息不是自动切模式 |
+| 存储 | [storage](../storage/SKILL.md) / [app-storage](../app-storage/SKILL.md)；只读确认系统盘与挂载，用户授权后仅在明确测试目录写新文件 |
+| 总线 | [40pin](../40pin/SKILL.md) / [app-bus](../app-bus/SKILL.md)；可列总线，不默认扫描内置 I2C 或切换占用引脚 |
+
+qpi-test 子命令必须与目标板帮助匹配，不能凭记忆写 audio test speaker 等层级。
+不是所有测试都需要 Wayland；纯状态查询、纯 ALSA 到文件与纯 V4L2 到文件不要求显示服务，
+但具体工具若同时预览可能需要。不能用“qpi-test 失败”直接证明外设损坏。
+
+## 4. 主机部署和板端运行
+
+先核实架构、目标动态库、产物真实位置；不假定所有构建系统的输出目录相同。
+以下示例假定产物是当前主机目录下 myapp，且目标 /tmp/myapp 尚不存在且不是链接：
 
 ```bash
-adb shell i2cdetect -l         # I2C 总线列表
-adb shell ls /dev/i2c-*        # I2C 设备节点
-adb shell ls /dev/ttyS* /dev/ttyUSB*  # 串口
+adb -s "$SERIAL" shell ls -ld /tmp/myapp
+# 确认不存在；存在则选另一个新路径，不覆盖不明文件。
+adb -s "$SERIAL" push myapp /tmp/myapp
+adb -s "$SERIAL" shell chmod 755 /tmp/myapp
 ```
 
-## 常见坑
+运行会驱动硬件或写数据，先明确参数、输入输出、有限时长和停止方式；按已实现的程序帮助启动，
+不能假设程序支持 --duration 或直接无限运行。目标有 timeout 时可作为第二层退出保护。
+普通用户权限不足要查目录、组和设备访问，不默认 adb root 或以 root 运行全部程序。
 
-- **app 无法运行（No such file）**：检查是否 `chmod +x`，或动态库缺失（交叉编译动态链接）
-- **权限**：/opt/m2-app 下文件属 root，用 `adb root` 或 su 执行
-- **overlay 没生效**：确认是重打包后的固件（仅编译内核不打包不生效）
-- **串口 vs ADB**：串口需正确波特率（通常 115200）；ADB 更稳定适合自动化
+典型正常提示应由实际程序定义和输出证明：设备打开、协商参数、数据计数、输出路径、正常退出。
+对图片/视频/音频还要检查内容，不只看进程退出 0。结果用 adb -s "$SERIAL" pull 实际输出路径导出，
+主机保存日志、返回码和文件清单；不得直接把账号、令牌、个人图像/录音全量打包分享。
 
-## 验证清单（冒烟）
+## 5. 固件定制的验收
 
-- [ ] `uname -a` 显示 aarch64 + 预期内核版本
-- [ ] `cat /etc/os-release` 显示 Debian
-- [ ] hello 程序可运行并输出
-- [ ] `/boot/overlays/` 有预期 dtbo
-- [ ] 外设节点存在（I2C/串口/GPIO）
+- 预置文件：比对路径、类型、权限、内容，与最终打包输入一致，见 [sdk-rootfs](../sdk-rootfs/SKILL.md)。
+- 服务：Debian/systemd 上检查 is-enabled、status 和日志；普通 unit 文件存在不证明自启。
+- DTS：核对运行时 model/compatible、实际节点属性及 probe 日志；先枚举路径，不使用占位节点当命令。
+- overlay：dtbo 文件存在不代表启动时已应用，见 [sdk-overlays](../sdk-overlays/SKILL.md)。
+- 内核模块：内核 release、配套模块与固件同时匹配；不能只验 boot 忽略 rootfs 模块。
+
+仓库不随 SDK 交付 `tests/` 自动化测试资产；不要引用或运行已删除的旧回归脚本。板端验证按本技能逐项执行并留存实际证据；SDK 工具链自检仅证明其记录中列出的主机编译能力，不代表实板功能。
+
+## 6. 报告与下一步
+
+每项记录：固件/系统/内核/设备身份、操作命令、预期、实测日志/文件、通过/失败/未测、
+可复现步骤及恢复状态。不预填整张全绿表，不承诺固定三分钟。
+
+交付修改后的具体文件、电脑推送方法、板端启动方法、正常提示、结果导出及下一步。
+主机脚本无需 adb push；板端脚本则明确推送哪个文件。未连接板卡时明确“未上板”，
+后续按失败证据进入 [troubleshoot](../troubleshoot/SKILL.md)，不自动重刷。

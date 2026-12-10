@@ -122,7 +122,7 @@ mount /dev/mmcblk1p1 /mnt
   `nvme_core.default_ps_max_latency_us=0 pcie_aspm=off pcie_port_pm=off` 解决省电掉线。
   （板上 `lspci` 无输出、`/sys/bus/pci/devices` 空 → 当前没插 PCIe 设备。）
 - **U 盘**：走 USB HUB（`usb/SKILL.md`），exFAT/vfat/ntfs 都支持。
-- **OTA 分区**：`update_bak` 是黄金包 —— 只写一次，之后固件不得重写（分区表见 `sdk-flash/SKILL.md`）。
+- **OTA / 黄金包**：有板级历史资料提到 `update_bak`，但不能据此推断当前固件包含有可用备份。本仓库当前 Debian package-file 将 `backup` / `ota_bak` 标记为 `RESERVED`，M2-Linux 350V01 也不包含已验证的 OTA 黄金包恢复流程。以当前板卡分区、package-file 和 `BUILD-INFO.txt` 为准；本 SDK 没有经过验证的分区备份/回滚流程，见 [固件恢复边界](../firmware-recovery/SKILL.md)。
 - **SD 卡启动**：见 `sdk-flash/SKILL.md`。
 
 ## 6. 已知坑

@@ -82,16 +82,9 @@ Loader/Maskrom 没有 ADB compatible 可读，不宣称自动识别其为 M2；�
 
 救砖也需确认数据线、供电、USB 数据口和板型；进入 Maskrom、下载 Loader、覆盖固件均需授权。RESET、RECOVERY、MASKROM 不可视为等价按键，具体硬件进入方法需核对板卡资料；本次审计未验证任何按键进模式流程。
 
-## 5. 无硬件回归
+## 5. 验证边界
 
-```bash
-bash -n tools/flash/qpi-flash.sh tests/qpi-flash-mock.sh
-bash tests/qpi-flash-mock.sh
-```
-
-测试在临时 SDK 中复制待测脚本，替换固定路径 vendor 工具和 PATH 中的 ADB。只操作临时文件，不使用仓库真实 vendor 工具、不触碰设备、不 sudo、不真实重启或烧录。覆盖非法/缺值 CLI、无设备、多设备、ADB 板型/serial、ADB→Loader、SFI 失败不写入、确认取消、Maskrom DB/转换失败、有界等待、UF 错误。
-
-仅证明模拟分支行为，不能替代硬件验证。UF 返回成功仅表示工具报告成功，**不代表板端启动、分区数据或外设已验证**。
+仓库不随 SDK 交付 `tests/` 自动化测试资产；不要引用或运行已删除的 mock 测试脚本，也不要将历史模拟结果声称为当前 checkout 可重跑。维护者可按具体变更人工检查 CLI、shell 语法和源代码；这不能覆盖设备分支。UF 返回成功仅表示工具报告成功，**不代表板端启动、分区数据或外设已验证**。
 
 ## 6. 剩余限制
 
@@ -101,6 +94,8 @@ bash tests/qpi-flash-mock.sh
 - 不自动等待烧录后的 ADB、不自动运行 uname、不额外 RD，避免误连其它设备和无限等待。
 - 镜像/Loader 无不可变快照保护，检查至烧录期间禁止修改或替换文件；SFI 信息不是密码学信任。
 - 真实 RK3576 枚举返回值、固件 SFI 行为、DB 转换和 UF 升级仍需明确授权后实机验证。
+
+更新前是否有独立数据副本、失败时支持到哪一步，见 [固件恢复与备份边界](../firmware-recovery/SKILL.md)；当前不提供分区备份或无损回滚。
 
 ## 相关 skill
 

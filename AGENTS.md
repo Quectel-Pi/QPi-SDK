@@ -35,8 +35,8 @@
 |---|---|---|
 | **0-入口** | `qpi-sdk-index/`、`demo-design/`、`sdk-env/`、`sdk-dual-system/` | 路由、需求编排、环境、系统选型 |
 | **1-构建部署** | `sdk-build/`、`app-build/`、`sdk-rootfs/`、`sdk-devicetree/`、`sdk-overlays/`、`sdk-flash/`、`sdk-board-test/` | 从源码到上板 |
-| **2-应用开发** | `app-gpio/`、`app-bus/`、`app-media/`、`app-video/`、`app-ai/`、`app-net/`、`app-storage/`、`app-service/` | 板端程序 |
-| **3-进阶** | `kernel-driver/`、`app-gui/`、`performance/` | 驱动/图形/调优 |
+| **2-应用开发** | `app-gpio/`、`app-bus/`、`app-media/`、`app-video/`、`app-ai/`、`app-net/`、`app-iot/`、`app-storage/`、`app-service/`、`m2linux-service/`、`app-runtime/`、`app-debug/` | 板端程序、服务、依赖与调试 |
+| **3-进阶** | `kernel-driver/`、`app-gui/`、`performance/`、`firmware-recovery/`、`skills-selfcheck/` | 驱动/图形/调优/恢复边界/技能自检 |
 | **4-实战排障** | `project-cookbook/`、`troubleshoot/` | 项目参考方案、故障决策树 |
 | **9-硬件事实** | `peripherals-overview/` + 外设分册 | 引脚/器件/连接器/DTS 事实基线 |
 
@@ -51,6 +51,12 @@
 | 改设备树（加节点、改引脚、关外设） | `skills/sdk-devicetree/SKILL.md` |
 | 编译内核 / 打包 update.img | `skills/sdk-build/SKILL.md` |
 | 烧录固件（自动识别设备 + 进 loader） | `skills/sdk-flash/SKILL.md` |
+| M2-Linux BusyBox 服务/开机自启 | `skills/m2linux-service/SKILL.md` |
+| 刷机前数据保留、固件恢复边界 | `skills/firmware-recovery/SKILL.md` |
+| 应用崩溃、段错误、调试工具 | `skills/app-debug/SKILL.md` |
+| 板端缺解释器/命令/共享库 | `skills/app-runtime/SKILL.md` |
+| MQTT/HTTPS 等 IoT 上报 | `skills/app-iot/SKILL.md` |
+| 技能发现和人工路由自检 | `skills/skills-selfcheck/SKILL.md` |
 | 跑 AI 模型 / 摄像头识别 | `skills/app-ai/SKILL.md`、`skills/app-media/SKILL.md` |
 | 出问题排查 | `skills/troubleshoot/SKILL.md` |
 

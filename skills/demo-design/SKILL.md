@@ -35,7 +35,8 @@ facts 是连接方式对应的事实依据，workflows 是实现流程，conditi
 - 板载音频：audio → app-media；USB 音频补 usb；蓝牙音频补 wireless/app-net。
 - 摄像头＋麦克风：取**并集并去重**，录像再补 app-video；视频/音频需统一时间戳、缓冲和复用，不是把两个独立示例拼起来。
 - GUI 才加 app-gui/display；AI 才加 app-ai；网络输出才加 app-net。不要把所有可选能力都拉进来。
-- 所有实际编码任务补 app-build；需要上板才进入 sdk-board-test；自启才补 app-service；出厂预置才补 sdk-rootfs。
+- 所有实际编码任务补 app-build；解释器/库/命令可用性不确定时补 app-runtime；程序崩溃或卡死读 app-debug。
+- IoT 协议客户端用 app-iot，并与 app-net 连通性流程组合；Debian systemd 自启用 app-service，M2-Linux BusyBox init 用 m2linux-service；出厂预置才补 sdk-rootfs。
 
 输出短计划：“识别到哪些能力 → 读取哪些技能及原因 → 排除哪些 → 还缺什么”。
 这由当前 AI 的理解和文件读取完成，不需要另写一个正则聊天分类器或接外部模型服务。
