@@ -3,15 +3,15 @@ set -euo pipefail
 
 TOOLS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SDK_TOP="$(cd "$TOOLS_DIR/.." && pwd)"
-PREBUILDS_DIR="$SDK_TOP/prebuilds"
-DEFAULT_ARCHIVE="$PREBUILDS_DIR/aarch64-buildroot-linux-gnu_sdk-buildroot.tar.gz"
+PREBUILDS_DIR="$SDK_TOP/prebuilds/linux"
+DEFAULT_ARCHIVE="$PREBUILDS_DIR/downloads/aarch64-buildroot-linux-gnu_sdk-buildroot.tar.gz"
 # Published application SDK; independent of the firmware download URL.
 DEFAULT_URL="https://developer.quectel.com/doc/files/m2_buildroot_sdk.tar.gz"
 DEFAULT_SHA256="adffdddf05d02aa178da37dbf4ff93a82eb266f522a50f5cdf74933340f70d2e"
 SDK_URL="${QPI_M2_LINUX_SDK_URL:-$DEFAULT_URL}"
 ARCHIVE="${1:-${QPI_M2_LINUX_SDK_ARCHIVE:-}}"
 SDK_SHA256="${QPI_M2_LINUX_SDK_SHA256:-}"
-DEST="$SDK_TOP/prebuilds/m2-linux-sdk"
+DEST="$PREBUILDS_DIR/app-sdk"
 STAGE=""
 PARTIAL=""
 cleanup() { [[ -z "$STAGE" ]] || rm -rf "$STAGE"; [[ -z "$PARTIAL" ]] || rm -f "$PARTIAL"; :; }
@@ -19,7 +19,7 @@ trap cleanup EXIT
 fail() { echo "ERROR: $*" >&2; exit 1; }
 [[ $# -le 1 ]] || fail "用法: $0 [工具链.tar.gz]"
 [[ "$DEST" != *[[:space:]]* && "$DEST" != *[\|\&\\]* ]] || fail 'SDK 路径不能包含空白、|、& 或反斜线'
-mkdir -p "$SDK_TOP/build/m2-linux" "$PREBUILDS_DIR"
+mkdir -p "$SDK_TOP/build/m2-linux" "$PREBUILDS_DIR/downloads"
 command -v flock >/dev/null || { echo 'ERROR: 缺少 flock（util-linux）' >&2; exit 1; }
 exec 9>"$SDK_TOP/build/m2-linux/.app-sdk.lock"
 flock -n 9 || { echo 'ERROR: 已有应用 SDK 初始化任务运行' >&2; exit 1; }
@@ -42,7 +42,7 @@ if [[ -z "$ARCHIVE" ]]; then
         ARCHIVE="$DEFAULT_ARCHIVE"
         echo "[LOCAL] 使用旧名称的本地工具链包: $ARCHIVE"
     else
-        ARCHIVE="$PREBUILDS_DIR/m2_buildroot_sdk.tar.gz"
+        ARCHIVE="$PREBUILDS_DIR/downloads/m2_buildroot_sdk.tar.gz"
         if [[ -z "$SDK_SHA256" ]]; then
             [[ "$SDK_URL" == "$DEFAULT_URL" ]] || fail '自定义下载地址必须同时设置 QPI_M2_LINUX_SDK_SHA256'
             SDK_SHA256="$DEFAULT_SHA256"
@@ -80,7 +80,7 @@ tar -tzf "$ARCHIVE" | awk '
     END { exit bad }
 ' || fail '归档包含非预期根目录或不安全路径'
 
-STAGE="$(mktemp -d "$PREBUILDS_DIR/.m2-linux-sdk.XXXXXX")"
+STAGE="$(mktemp -d "$PREBUILDS_DIR/.app-sdk.XXXXXX")"
 echo "解压 M2-Linux SDK 到: $DEST"
 tar --no-same-owner -xzf "$ARCHIVE" --strip-components=1 -C "$STAGE"
 

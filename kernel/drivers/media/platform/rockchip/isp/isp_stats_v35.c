@@ -493,32 +493,32 @@ rkisp_stats_send_meas_fe(struct rkisp_isp_stats_vdev *stats_vdev)
 		stat_buf->stat.buf_vpsl_index = -1;
 	}
 	if (ris & (mask & ISP3X_3A_RAWAE_CH0) && stat_buf && stat_tmp_buf) {
-		memcpy(&stat_buf->stat.rawae0,
+		memmove(&stat_buf->stat.rawae0,
 		       &stat_tmp_buf->stat.rawae0, sizeof(struct isp33_rawae_stat));
 		stat_buf->meas_type |= ISP35_STAT_RAWAE0;
 	}
 	if (ris & (mask & ISP3X_3A_RAWHIST_CH0) && stat_buf && stat_tmp_buf) {
-		memcpy(&stat_buf->stat.rawhist0,
+		memmove(&stat_buf->stat.rawhist0,
 		       &stat_tmp_buf->stat.rawhist0, sizeof(struct isp33_rawhist_stat));
 		stat_buf->meas_type |= ISP35_STAT_RAWHST0;
 	}
 	if (ris & (mask & ISP3X_3A_RAWAE_BIG) && stat_buf && stat_tmp_buf) {
-		memcpy(&stat_buf->stat.rawae3,
+		memmove(&stat_buf->stat.rawae3,
 		       &stat_tmp_buf->stat.rawae3, sizeof(struct isp33_rawae_stat));
 		stat_buf->meas_type |= ISP35_STAT_RAWAE3;
 	}
 	if (ris & (mask & ISP3X_3A_RAWHIST_BIG) && stat_buf && stat_tmp_buf) {
-		memcpy(&stat_buf->stat.rawhist3,
+		memmove(&stat_buf->stat.rawhist3,
 		       &stat_tmp_buf->stat.rawhist3, sizeof(struct isp33_rawhist_stat));
 		stat_buf->meas_type |= ISP35_STAT_RAWHST3;
 	}
 	if (ris & (mask & ISP3X_3A_RAWAF) && stat_buf && stat_tmp_buf) {
-		memcpy(&stat_buf->stat.rawaf,
+		memmove(&stat_buf->stat.rawaf,
 		       &stat_tmp_buf->stat.rawaf, sizeof(struct isp39_rawaf_stat));
 		stat_buf->meas_type |= ISP35_STAT_RAWAF;
 	}
 	if (ris & (mask & ISP3X_3A_RAWAWB) && stat_buf && stat_tmp_buf) {
-		memcpy(&stat_buf->stat.rawawb,
+		memmove(&stat_buf->stat.rawawb,
 		       &stat_tmp_buf->stat.rawawb, sizeof(struct isp33_rawawb_stat));
 		stat_buf->meas_type |= ISP35_STAT_RAWAWB;
 	}
@@ -670,37 +670,37 @@ rkisp_stats_send_meas(struct rkisp_isp_stats_vdev *stats_vdev)
 	if (ris & (mask & ISP3X_3A_RAWAF) && cur_stat_buf) {
 		cur_stat_buf->meas_type |= ISP35_STAT_RAWAF;
 		if (dev->is_aiisp_en && stat_tmp_buf)
-			memcpy(&cur_stat_buf->stat.rawaf,
+			memmove(&cur_stat_buf->stat.rawaf,
 			       &stat_tmp_buf->stat.rawaf, sizeof(struct isp39_rawaf_stat));
 	}
 	if (ris & (mask & ISP3X_3A_RAWAE_CH0) && cur_stat_buf) {
 		cur_stat_buf->meas_type |= ISP35_STAT_RAWAE0;
 		if (dev->is_aiisp_en && stat_tmp_buf)
-			memcpy(&cur_stat_buf->stat.rawae0,
+			memmove(&cur_stat_buf->stat.rawae0,
 			       &stat_tmp_buf->stat.rawae0, sizeof(struct isp33_rawae_stat));
 	}
 	if (ris & (mask & ISP3X_3A_RAWHIST_CH0) && cur_stat_buf) {
 		cur_stat_buf->meas_type |= ISP35_STAT_RAWHST0;
 		if (dev->is_aiisp_en && stat_tmp_buf)
-			memcpy(&cur_stat_buf->stat.rawhist0,
+			memmove(&cur_stat_buf->stat.rawhist0,
 			       &stat_tmp_buf->stat.rawhist0, sizeof(struct isp33_rawhist_stat));
 	}
 	if (ris & (mask & ISP3X_3A_RAWAE_BIG) && cur_stat_buf) {
 		cur_stat_buf->meas_type |= ISP35_STAT_RAWAE3;
 		if (dev->is_aiisp_en && stat_tmp_buf)
-			memcpy(&cur_stat_buf->stat.rawae3,
+			memmove(&cur_stat_buf->stat.rawae3,
 			       &stat_tmp_buf->stat.rawae3, sizeof(struct isp33_rawae_stat));
 	}
 	if (ris & (mask & ISP3X_3A_RAWHIST_BIG) && cur_stat_buf) {
 		cur_stat_buf->meas_type |= ISP35_STAT_RAWHST3;
 		if (dev->is_aiisp_en && stat_tmp_buf)
-			memcpy(&cur_stat_buf->stat.rawhist3,
+			memmove(&cur_stat_buf->stat.rawhist3,
 			       &stat_tmp_buf->stat.rawhist3, sizeof(struct isp33_rawhist_stat));
 	}
 	if (ris & (mask & ISP3X_3A_RAWAWB) && cur_stat_buf) {
 		cur_stat_buf->meas_type |= ISP35_STAT_RAWAWB;
 		if (dev->is_aiisp_en && stat_tmp_buf)
-			memcpy(&cur_stat_buf->stat.rawawb,
+			memmove(&cur_stat_buf->stat.rawawb,
 			       &stat_tmp_buf->stat.rawawb, sizeof(struct isp33_rawawb_stat));
 	}
 	if (ris & (mask & ISP35_AIAWB_DONE) && cur_stat_buf)

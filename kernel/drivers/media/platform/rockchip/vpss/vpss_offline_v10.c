@@ -590,9 +590,9 @@ static int cmsc_config(struct rkvpss_offline_dev *ofl,
 	struct rkvpss_cmsc_win *win;
 	struct rkvpss_cmsc_point *point;
 	int i, j, k;
-	u32 ch_win_en[RKVPSS_OUT_V10_MAX];
-	u32 ch_win_mode[RKVPSS_OUT_V10_MAX];
-	u32 win_color[RKVPSS_CMSC_WIN_MAX];
+	u32 ch_win_en[RKVPSS_OUT_V10_MAX] = {0};
+	u32 ch_win_mode[RKVPSS_OUT_V10_MAX] = {0};
+	u32 win_color[RKVPSS_CMSC_WIN_MAX] = {0};
 	u32 val, slope, hor, mask, mosaic_block = 0, ctrl = 0;
 	u32 hw_in_w, hw_in_h;
 

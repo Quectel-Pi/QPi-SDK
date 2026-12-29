@@ -24,15 +24,27 @@
 	status = "okay";
 };
 
+&vp1 {
+	status = "okay";
+};
+
 &route_dp0 {
 	status = "okay";
 	logo,uboot = "quectel_720p.bmp";
 	logo,kernel = "quectel_720p_kernel.bmp";
-	connect = <&vp2_out_dp0>;
+	connect = <&vp1_out_dp0>;
+};
+
+&dp0_in_vp0 {
+	status = "disabled";
+};
+
+&dp0_in_vp1 {
+	status = "okay";
 };
 
 &dp0_in_vp2 {
-	status = "okay";
+	status = "disabled";
 };
 
 &dp0_sound {

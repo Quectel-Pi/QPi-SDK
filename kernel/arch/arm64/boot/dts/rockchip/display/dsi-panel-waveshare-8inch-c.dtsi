@@ -257,10 +257,15 @@
 	status = "okay";
 };
 
+&vp2 {
+	status = "okay";
+};
+
 &route_dsi {
 	status = "okay";
 	logo,uboot = "quectel_720p.bmp";
 	logo,kernel = "quectel_720p_kernel.bmp";
+	connect = <&vp2_out_dsi>;
 };
 
 &dsi_in_vp0 {
@@ -268,11 +273,11 @@
 };
 
 &dsi_in_vp1 {
-	status = "okay";
+	status = "disabled";
 };
 
 &dsi_in_vp2 {
-	status = "disabled";
+	status = "okay";
 };
 
 &dsi_in_vopl {

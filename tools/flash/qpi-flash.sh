@@ -45,9 +45,9 @@ check_file() {
     [[ -f "$1" && -r "$1" && -s "$1" ]] || die "文件不存在、不可读或为空: $1"
     path="$(realpath "$1")" || die "无法解析路径: $1"
     case "$SYSTEM:$path" in
-        debian:"$SDK_ROOT"/build/m2-linux/*|debian:"$SDK_ROOT"/prebuilds/m2-linux-*/*|debian:"$SDK_ROOT"/sources/m2-linux/*)
+        debian:"$SDK_ROOT"/build/m2-linux/*|debian:"$SDK_ROOT"/prebuilds/linux/*|debian:"$SDK_ROOT"/prebuilds/m2-linux-*/*|debian:"$SDK_ROOT"/prebuilds/downloads/m2-linux-350V01/*|debian:"$SDK_ROOT"/prebuilds/m2_buildroot_sdk.tar.gz|debian:"$SDK_ROOT"/prebuilds/aarch64-buildroot-linux-gnu_sdk-buildroot.tar.gz|debian:"$SDK_ROOT"/sources/m2-linux/*)
             die "Debian 不得使用已知 M2-Linux 文件: $path" ;;
-        m2-linux:"$SDK_ROOT"/build/Image/*|m2-linux:"$SDK_ROOT"/build/result/*|m2-linux:"$SDK_ROOT"/prebuilds/base_image/*)
+        m2-linux:"$SDK_ROOT"/build/Image/*|m2-linux:"$SDK_ROOT"/build/result/*|m2-linux:"$SDK_ROOT"/prebuilds/debian/*|m2-linux:"$SDK_ROOT"/prebuilds/base_image*/*|m2-linux:"$SDK_ROOT"/prebuilds/debian-sysroot*/*|m2-linux:"$SDK_ROOT"/prebuilds/sysroot*/*|m2-linux:"$SDK_ROOT"/prebuilds/base_image.zip|m2-linux:"$SDK_ROOT"/tools/sysroot*/*)
             die "M2-Linux 不得使用已知 Debian 文件: $path" ;;
     esac
     printf '%s\n' "$path"

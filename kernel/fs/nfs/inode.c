@@ -206,7 +206,7 @@ void nfs_set_cache_invalid(struct inode *inode, unsigned long flags)
 		nfs_fscache_invalidate(inode, 0);
 	flags &= ~NFS_INO_REVAL_FORCED;
 
-	flags |= nfsi->cache_validity;
+	flags |= READ_ONCE(nfsi->cache_validity);
 	if (inode->i_mapping->nrpages == 0)
 		flags &= ~NFS_INO_INVALID_DATA;
 
@@ -214,7 +214,7 @@ void nfs_set_cache_invalid(struct inode *inode, unsigned long flags)
 	smp_store_release(&nfsi->cache_validity, flags);
 
 	if (inode->i_mapping->nrpages == 0 ||
-	    nfsi->cache_validity & NFS_INO_INVALID_DATA) {
+	    flags & NFS_INO_INVALID_DATA) {
 		nfs_ooo_clear(nfsi);
 	}
 	trace_nfs_set_cache_invalid(inode, 0);

@@ -39,6 +39,9 @@ struct mali_pm_domain *mali_pm_domain_create(u32 pmu_mask)
 	struct mali_pm_domain *domain = NULL;
 	u32 domain_id = 0;
 
+	if (!pmu_mask || !is_power_of_2(pmu_mask))
+		return NULL;
+
 	domain = mali_pm_domain_get_from_mask(pmu_mask);
 	if (NULL != domain) return domain;
 
@@ -56,6 +59,11 @@ struct mali_pm_domain *mali_pm_domain_create(u32 pmu_mask)
 		_mali_osk_list_init(&domain->l2_cache_list);
 
 		domain_id = _mali_osk_fls(pmu_mask) - 1;
+		if (domain_id >= MALI_MAX_NUMBER_OF_DOMAINS ||
+		    (1U << domain_id) != pmu_mask) {
+			_mali_osk_free(domain);
+			return NULL;
+		}
 		/* Verify the domain_id */
 		MALI_DEBUG_ASSERT(MALI_MAX_NUMBER_OF_DOMAINS > domain_id);
 		/* Verify that pmu_mask only one bit is set */
@@ -111,8 +119,12 @@ struct mali_pm_domain *mali_pm_domain_get_from_mask(u32 mask)
 	if (0 == mask) {
 		return NULL;
 	}
+	if (!is_power_of_2(mask))
+		return NULL;
 
 	id = _mali_osk_fls(mask) - 1;
+	if (id >= MALI_MAX_NUMBER_OF_DOMAINS)
+		return NULL;
 
 	MALI_DEBUG_ASSERT(MALI_MAX_NUMBER_OF_DOMAINS > id);
 	/* Verify that pmu_mask only one bit is set */

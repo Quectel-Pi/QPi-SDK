@@ -802,6 +802,10 @@ int rkvdec2_result(struct mpp_dev *mpp, struct mpp_task *mpp_task,
 
 		if (req->offset >= RKVDEC_PERF_SEL_OFFSET) {
 			u32 off = req->offset - RKVDEC_PERF_SEL_OFFSET;
+			size_t max_size = sizeof(task->reg_sel);
+
+			if (off > max_size || req->size > max_size - off)
+				return -EINVAL;
 
 			if (copy_to_user(req->data,
 					 (u8 *)task->reg_sel + off,
@@ -810,6 +814,11 @@ int rkvdec2_result(struct mpp_dev *mpp, struct mpp_task *mpp_task,
 				return -EIO;
 			}
 		} else {
+			size_t max_size = sizeof(task->reg);
+
+			if (req->offset > max_size || req->size > max_size - req->offset)
+				return -EINVAL;
+
 			if (copy_to_user(req->data,
 					 (u8 *)task->reg + req->offset,
 					 req->size)) {

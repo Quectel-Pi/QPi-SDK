@@ -53,6 +53,7 @@ struct	es8389_private {
 	 */
 	unsigned int osr_vol;
 	bool osr_vol_override;
+	bool capture_settled;
 
 	u8 mclk_src;
 	u8 vddd;
@@ -636,6 +637,9 @@ static int es8389_pcm_hw_params(struct snd_pcm_substream *substream,
 	u8 dmic_enable, state = 0;
 	unsigned int regv;
 
+	if (substream->stream == SNDRV_PCM_STREAM_CAPTURE)
+		es8389->capture_settled = false;
+
 	switch (params_format(params)) {
 	case SNDRV_PCM_FORMAT_S16_LE:
 		state |= ES8389_S16_LE;
@@ -730,24 +734,35 @@ static int es8389_set_bias_level(struct snd_soc_component *component,
 
 	switch (level) {
 	case SND_SOC_BIAS_ON:
+		es8389->capture_settled = false;
 		ret = clk_prepare_enable(es8389->mclk);
 		if (ret)
 			return ret;
 
 		regmap_update_bits(es8389->regmap, ES8389_HPSW, 0x20, 0x20);
 		regmap_write(es8389->regmap, ES8389_ANA_CTL1, 0xD9);
-		regmap_write(es8389->regmap, ES8389_ADC_EN, 0x8F);
 		regmap_write(es8389->regmap, ES8389_CSM_JUMP, 0xE4);
+		/*
+		 * RESET 0x01 会复位数字部分，把 ADC_EN(0x64)、ADC_HPF1/2(0x24/0x25)
+		 * 以及 OSR 音量全部打回默认值。所以必须"先复位、后配置"。
+		 * 原代码把 ADC_EN=0x8F 写在 RESET 之前，使能动作直接被复位清掉，
+		 * ADC 实际是靠 es8389_mute() 里第二次写才打开的，那时偏置与 HPF
+		 * 都还没稳定，正是首次起流满量程 pop 的来源。
+		 */
 		regmap_write(es8389->regmap, ES8389_RESET, 0x01);
 		regmap_write(es8389->regmap, ES8389_CLK_OFF1, 0xC3);
-		/* 上面 RESET 会把 0x26 打回 223，必须重新落一次 */
+		/* 上面 RESET 会把 0x26 打回223，必须重新落一次 */
 		es8389_apply_osr_vol(es8389);
+		/* 复位后再把 HPF 落到工作截止档 */
+		regmap_update_bits(es8389->regmap, ES8389_ADC_HPF1, 0x0f, 0x0a);
+		regmap_update_bits(es8389->regmap, ES8389_ADC_HPF2, 0x0f, 0x0a);
+		/* 最后再使能 ADC，保证使能状态不会被后续复位清掉 */
+		regmap_write(es8389->regmap, ES8389_ADC_EN, 0x8F);
 		break;
 	case SND_SOC_BIAS_PREPARE:
 		break;
 	case SND_SOC_BIAS_STANDBY:
-		regmap_update_bits(es8389->regmap, ES8389_ADC_HPF1, 0x0f, 0x04);
-		regmap_update_bits(es8389->regmap, ES8389_ADC_HPF2, 0x0f, 0x04);
+		es8389->capture_settled = false;
 		regmap_write(es8389->regmap, ES8389_CSM_JUMP, 0xD4);
 		usleep_range(70000, 72000);
 		regmap_write(es8389->regmap, ES8389_ANA_CTL1, 0x59);
@@ -760,9 +775,20 @@ static int es8389_set_bias_level(struct snd_soc_component *component,
 		/* 上面 RESET 0x3E 是软复位，0x26 同样会被打回，重新落一次 */
 		es8389_apply_osr_vol(es8389);
 
+		/*
+		 * HPF 必须放在 RESET 0x3E **之后**重设。
+		 * 0x3E 是软复位，会把 0x24/0x25（ADC_HPF1/2）打回默认值；放在
+		 * 复位前写等于白写。默认截止频率极低，相当于把高通滤波器旁路，
+		 * standby 期间输入端直流偏置一直灌进 ADC，下次起流就变成录音
+		 * 开头那一下 pop 音。这里和 OSR 音量一样，复位后统一重新落值。
+		 */
+		regmap_update_bits(es8389->regmap, ES8389_ADC_HPF1, 0x0f, 0x0a);
+		regmap_update_bits(es8389->regmap, ES8389_ADC_HPF2, 0x0f, 0x0a);
+
 		//clk_disable_unprepare(es8389->mclk);
 		break;
 	case SND_SOC_BIAS_OFF:
+		es8389->capture_settled = false;
 		break;
 	}
 	return 0;
@@ -774,6 +800,7 @@ static int es8389_mute(struct snd_soc_dai *dai, int mute, int direction)
 {
 	struct snd_soc_component *component = dai->component;
 	struct es8389_private *es8389 = snd_soc_component_get_drvdata(component);
+	int ret;
 
 	if (mute) {
 		if (direction == SNDRV_PCM_STREAM_PLAYBACK) {
@@ -784,19 +811,42 @@ static int es8389_mute(struct snd_soc_dai *dai, int mute, int direction)
 						0x03, 0x03);
 		}
 	} else {
+		/* prepare may be repeated without a preceding mute callback. */
+		if (direction == SNDRV_PCM_STREAM_CAPTURE)
+			regmap_update_bits(es8389->regmap, ES8389_ADC_FORMAT_MUTE,
+						0x03, 0x03);
+
 		regmap_write(es8389->regmap, ES8389_CSM_JUMP, 0xE4);
 		usleep_range(1000, 1500);
 		regmap_write(es8389->regmap, ES8389_DAC_RESET, 0X00);
-		regmap_write(es8389->regmap, ES8389_ADC_EN, 0X8f);
 
 		if (direction == SNDRV_PCM_STREAM_PLAYBACK) {
+			regmap_write(es8389->regmap, ES8389_ADC_EN, 0X8f);
 			regmap_update_bits(es8389->regmap, ES8389_DAC_FORMAT_MUTE,
 						0x03, 0x00);
 		} else {
+			/*
+			 * Keep capture muted while the input path settles. On M2,
+			 * 60ms still leaves a cold-start transient; an additional
+			 * 250ms before capture removed it in controlled tests.
+			 * Rockchip SAI enables BCLK/LRCK in prepare before this
+			 * callback. ADC enable and valid sample clocks must precede
+			 * the settling interval; only then unmute the output.
+			 * Repeated prepare without power-down or hw_params must not
+			 * pay for the same settling interval again.
+			 */
 			regmap_update_bits(es8389->regmap, ES8389_ADC_HPF1, 0x0f, 0x0a);
 			regmap_update_bits(es8389->regmap, ES8389_ADC_HPF2, 0x0f, 0x0a);
-			regmap_update_bits(es8389->regmap, ES8389_ADC_FORMAT_MUTE,
+			ret = regmap_write(es8389->regmap, ES8389_ADC_EN, 0X8f);
+			if (ret)
+				return ret;
+			if (!es8389->capture_settled)
+				usleep_range(310000, 312000);
+			ret = regmap_update_bits(es8389->regmap, ES8389_ADC_FORMAT_MUTE,
 						0x03, 0x00);
+			if (ret)
+				return ret;
+			es8389->capture_settled = true;
 		}
 	}
 
@@ -840,6 +890,7 @@ static void es8389_init(struct snd_soc_component *component)
 {
 	struct es8389_private *es8389 = snd_soc_component_get_drvdata(component);
 
+	es8389->capture_settled = false;
 	regmap_write(es8389->regmap, ES8389_ISO_CTL, 0x00);
 	regmap_write(es8389->regmap, ES8389_RESET, 0x3E);
 	regmap_write(es8389->regmap, ES8389_ISO_CTL, 0x38);

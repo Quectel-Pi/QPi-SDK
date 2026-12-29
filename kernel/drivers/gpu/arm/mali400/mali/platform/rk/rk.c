@@ -191,6 +191,7 @@ static int rk_context_init(struct platform_device *pdev)
 	ret = rk_context_create_sysfs_files(dev);
 	if (ret) {
 		E("fail to create sysfs files, ret = %d", ret);
+		kfree(platform);
 		goto EXIT;
 	}
 

@@ -22,12 +22,12 @@ Debian 与 M2-Linux 的 rootfs、sysroot、应用编译器和输出不能混用�
 | [tools](../tools/README.md) | 构建/下载/迁移脚本、CMake 配置、受控宿主二进制及许可证 | Debian sysroot、完整 Buildroot SDK | 交付脚本与必要工具，不随意删除内置工具 |
 | [toolchains](../toolchains/README.md) | 内核 Linaro 10.3 和 Debian rootfs wrapper | 新下载的 M2-Linux 应用 SDK 副本 | 交付内容保留；不是 build 缓存 |
 | build | 自动构建结果与日志 | 唯一一份手工维护的源码/数据 | 本地忽略；buildclean 删除整个 build 并清理内核配置，不是单项目清理 |
-| [docs](README.md) | 使用文档、已整理参考实例、模板 | 临时用户项目和编译缓存 | 提交文档和示例源码，历史报告保留 |
+| [docs](README.md) | 使用文档、已整理参考实例、模板 | 临时用户项目、操作日志、审计报告 | 只提交面向使用者的文档和示例 |
 | [skills](../skills/README.md) | AI 工作流与事实索引 | 镜像、工具链、本机生成物链接 | 提交；.agents/skills 与 .github/skills 是发现入口软链，不复制两份 |
-| [tests](../tests) | 主机回归测试、隔离夹具逻辑 | 实机测试通过的无依据声明 | 提交测试代码；临时夹具运行后清理 |
+| `local-upstream/` | 维护者同步脚本、基线、定制快照和记录 | SDK 构建依赖 | 本地忽略，维护者另行备份 |
 | [docker_env](../docker_env) | 宿主构建环境定义和启动脚本 | 板端 rootfs 覆盖文件 | 提交；与板端容器应用不是一回事 |
-| .venv / .vscode | 本机 Python 环境 / 编辑器配置 | 固件内容 | .venv 不提交；.vscode 仅共享无凭据设置 |
-| [build.sh](../build.sh)、[Makefile](../Makefile) | 面向用户的统一命令入口 | 一次性本机路径 | 提交；不写个人电脑绝对路径 |
+| `.venv/`、`.vscode/` | 本机 Python 环境和编辑器配置 | 固件内容 | 忽略本地环境和编辑器设置；保留共享扩展推荐 |
+| [build.sh](../build.sh) | 面向用户的统一命令入口 | 一次性本机路径 | 提交；不写个人电脑绝对路径 |
 
 ## 三、资源位置与两系统命名
 
@@ -35,17 +35,16 @@ Debian 与 M2-Linux 的 rootfs、sysroot、应用编译器和输出不能混用�
 
 | 路径 | 系统/用途 | 生成入口 | 是否可手改 |
 |---|---|---|---|
-| prebuilds/base_image | Debian 原始分区底包；历史名称保留兼容 | fetch-base-image / buildenv | 不手改，避免污染打包输入 |
-| prebuilds/debian-sysroot | Debian 应用编译工作根目录，GCC 14/binutils 与库/头文件 | extract-sysroot / buildenv；setup-app-toolchain 补齐 | 只用配套工具管理，开发包补齐不会改底包镜像 |
-| prebuilds/下载名.zip | Debian 下载缓存，默认解压后删除 | fetch-base-image --keep-zip 可保留 | 不改归档内容，不改上游文件名冒充新版本 |
-| prebuilds/downloads/m2-linux-350V01 | M2-Linux 原始下载归档 | buildm2linux fetch | 不手改 |
-| prebuilds/m2-linux-350V01-base | M2-Linux 分区基线 | buildm2linux fetch / prepare | 不手改 |
-| prebuilds/m2_buildroot_sdk.tar.gz | M2-Linux 应用 SDK 官方归档（保留上游文件名） | setup-m2-linux-sdk | 不手改；默认 SHA256 校验 |
-| prebuilds/m2-linux-sdk | M2-Linux 应用 SDK 安装目录（GCC 13.3） | setup-m2-linux-sdk 解压并 relocate | 使用安装器，不手工改绝对路径 |
+| prebuilds/debian/base_image | Debian 原始分区底包 | fetch-base-image / buildenv | 不手改，避免污染打包输入 |
+| prebuilds/debian/sysroot | Debian 应用 sysroot | extract-sysroot / buildenv；setup-app-toolchain 补齐 | 只用配套工具管理，开发包补齐不会改底包镜像 |
+| prebuilds/debian/downloads | Debian 下载缓存 | fetch-base-image | 不改归档内容 |
+| prebuilds/linux/downloads | M2-Linux 分区底包和应用 SDK 下载缓存 | buildm2linux fetch / setup-m2-linux-sdk | 不手改 |
+| prebuilds/linux/firmware-base | M2-Linux 分区基线 | buildm2linux fetch | 不手改 |
+| prebuilds/linux/app-sdk | M2-Linux 应用 SDK 安装目录（GCC 13.3） | setup-m2-linux-sdk 解压并 relocate | 使用安装器，不手工改绝对路径 |
 | toolchains/gcc-arm-10.3-2021.07-x86_64-aarch64-none-linux-gnu | 两系统内核用 Linaro 工具链；保留发行名 | 仓库交付 | 不是 Debian 应用默认编译器 |
 | toolchains/m2-debian-rootfs-toolchain | Debian 编译器 wrapper，实际编译器位于 Debian sysroot | 仓库交付 | 修改 wrapper 源码要回归测试 |
 
-规则：新建共享目录使用小写 kebab-case；系统隔离目录用 debian 或 m2-linux；版本相关基线保留发布号。官方归档名、编译器发行名和板端程序名保留上游约定，**不为表面整齐随意改名**。历史 base_image 的含义在此固定为 Debian，未来新目录不要再用无系统前缀的 base/sysroot/sdk。
+规则：新建共享目录使用小写 kebab-case；按入口区分 Debian 和 M2-Linux 的输入和产物。官方归档名、编译器发行名和板端程序名保留上游约定，不随意改名。
 
 `QPI_SYSROOT` 仅选择 Debian sysroot：在 source build.sh 前设置；随后初始化、环境、CMake、wrapper 使用同一路径。提取器的第二个位置参数优先，仅覆盖本次输出。M2-Linux 使用独立 `QPI_M2_LINUX_SDK`、`QPI_M2_LINUX_BASE_FIRMWARE` 等变量，不共用 Debian sysroot。
 
@@ -83,7 +82,7 @@ Debian 与 M2-Linux 的 rootfs、sysroot、应用编译器和输出不能混用�
 
 ## 五、迁移和清理
 
-- `bash tools/migrate-sdk-layout.sh --check` 默认只检查；`--apply` 才把唯一旧 tools/sysroot 或 prebuilds/sysroot **移动**到 prebuilds/debian-sysroot。
+- `bash tools/migrate-sdk-layout.sh --check` 默认只检查；`--apply` 才把唯一识别到的旧 sysroot **移动**到 `prebuilds/debian/sysroot`。
 - 多个副本并存、目标已存在、旧路径是软链时停止，不覆盖、不合并、不创建容易掩盖问题的兼容软链。不下载也不重新解压。
 - 当前没有旧 sysroot 时不创建空目录；后续 buildenv 提取。已存在但不完整的 sysroot 会停止，避免把失败解压当成成功。
 - 老 CMake 缓存不做字符串替换。buildapp 使用新构建目录；外部 IDE/脚本显式保存的绝对路径需要重新配置。旧 Bash 会话请重新打开并加载环境。

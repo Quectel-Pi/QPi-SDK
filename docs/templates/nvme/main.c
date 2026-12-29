@@ -1,71 +1,68 @@
 /*
  * ============================================================
- *  Quectel M2 (RK3576) NVMe SSD 检测示例
+ *  Quectel M2 (RK3576) NVMe 存储检测示例
  * ------------------------------------------------------------
- *  功能: 检测 NVMe SSD 枚举与容量, 可选挂载到 /mnt
- *  预期现象: 打印 NVMe 型号/容量; 挂载后读写测试文件
+ *  功能: 通过 sysfs 只读枚举 NVMe 命名空间，读取型号和容量
+ *  预期现象: 列出命名空间、型号和容量；未检测到命名空间时提示并返回非零
  * ============================================================
- *  注意:
- *  - M2 的 PCIe 同一时刻只能插一个设备 (5G 模组 或 NVMe 二选一)
- *  - 需要 root 权限执行挂载
- *  - 首次使用需先分区+格式化: fdisk /dev/nvme0n1 && mkfs.ext4 /dev/nvme0n1p1
+ *  注意: 不挂载、不格式化、不写盘；M2 的 PCIe 接口用于 NVMe SSD 或 5G 模组
  */
 
+#include <glob.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
-#define ACTION {{ACTION_SELECT}}   /* 0=info 1=mount */
-
-static void read_file(const char *path, char *out, size_t size)
+static int report(const char *device)
 {
-    FILE *fp = fopen(path, "r");
-    if (!fp) { snprintf(out, size, "(不可读)"); return; }
-    if (!fgets(out, size, fp)) snprintf(out, size, "(空)");
-    fclose(fp);
-    size_t n = strlen(out);
-    while (n && (out[n-1] == '\n' || out[n-1] == '\r')) out[--n] = '\0';
+    char path[512], model[128];
+    snprintf(path, sizeof(path), "%s/device/model", device);
+    FILE *f = fopen(path, "r");
+    if (!f) { perror(path); return -1; }
+    int readable = fgets(model, sizeof(model), f) != NULL;
+    fclose(f);
+    if (!readable) {
+        fprintf(stderr, "Cannot read NVMe model: %s\n", path);
+        return -1;
+    }
+    model[strcspn(model, "\r\n")] = '\0';
+
+    snprintf(path, sizeof(path), "%s/size", device);
+    f = fopen(path, "r");
+    if (!f) { perror(path); return -1; }
+    unsigned long long sectors;
+    readable = fscanf(f, "%llu", &sectors) == 1;
+    fclose(f);
+    if (!readable || !sectors) {
+        fprintf(stderr, "Cannot read NVMe capacity: %s\n", path);
+        return -1;
+    }
+    printf("%s: %s, %.1f GB (%llu 512-byte sectors)\n",
+           strrchr(device, '/') + 1, model, sectors * 512.0 / 1e9, sectors);
+    return 0;
 }
 
 int main(void)
 {
-    char buf[256];
-
-    /* 1. 检查 PCIe 是否枚举 NVMe */
-    FILE *lspci = popen("ls /sys/bus/pci/devices/ 2>/dev/null", "r");
-    if (!lspci) { perror("popen"); return 1; }
-    printf("PCIe devices:\n");
-    while (fgets(buf, sizeof(buf), lspci)) {
-        if (buf[0] != '\n') printf("  %s", buf);
+    glob_t devices = {0};
+    int rc = glob("/sys/class/block/nvme[0-9]*n[0-9]*", GLOB_ERR, NULL, &devices);
+    if (rc != 0 && rc != GLOB_NOMATCH) {
+        fprintf(stderr, "Cannot enumerate NVMe namespaces (glob error %d)\n", rc);
+        globfree(&devices);
+        return 1;
     }
-    pclose(lspci);
-
-    /* 2. 读取 NVMe 信息 */
-    read_file("/sys/class/block/nvme0n1/device/model", buf, sizeof(buf));
-    printf("NVMe model : %s\n", buf);
-    read_file("/sys/class/block/nvme0n1/size", buf, sizeof(buf));
-    long long sectors = atoll(buf);
-    printf("Capacity   : %.1f GB (%lld sectors)\n",
-           sectors * 512.0 / 1e9, sectors);
-
-    /* 3. 可选挂载 */
-    if (ACTION == 1) {
-        printf("Mounting /dev/nvme0n1p1 -> /mnt ...\n");
-        if (system("mkdir -p /mnt && mount /dev/nvme0n1p1 /mnt 2>/dev/null") != 0) {
-            printf("挂载失败: 请确认已分区并格式化 (fdisk && mkfs.ext4)\n");
-            return 1;
-        }
-        FILE *tf = fopen("/mnt/m2_test.txt", "w");
-        if (tf) {
-            fprintf(tf, "NVMe write test OK!\n");
-            fclose(tf);
-            printf("Wrote /mnt/m2_test.txt OK\n");
-        }
-        system("umount /mnt");
-        printf("Unmounted.\n");
+    int found = 0, failed = 0;
+    for (size_t i = 0; i < devices.gl_pathc; ++i) {
+        unsigned controller, ns;
+        char suffix;
+        const char *name = strrchr(devices.gl_pathv[i], '/') + 1;
+        if (sscanf(name, "nvme%un%u%c", &controller, &ns, &suffix) != 2)
+            continue;
+        ++found;
+        if (report(devices.gl_pathv[i]) < 0)
+            failed = 1;
     }
-
-    printf("Done!\n");
-    return 0;
+    globfree(&devices);
+    if (!found)
+        fprintf(stderr, "No NVMe namespace detected; check device and PCIe enumeration\n");
+    return failed || !found;
 }

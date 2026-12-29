@@ -45,14 +45,22 @@
 
 &sdio {
 	/*
-	 * 回退到 100MHz/SDR50。
-	 * 150MHz/SDR104 会在 mmc2 上以 148.5MHz 跑 SDR104 时序，实测
-	 * "Successfully tuned phase to 0" 后立刻 error -84 (EILSEQ)，
-	 * SDIO 卡无法初始化 -> aic8800_bsp probe 失败 -> WiFi/BT 全挂。
-	 * 注意：dw_mci_rockchip_probe() 里 "EXPERIMENT: force UHS caps on SD slot"
-	 * 已强制打开 SDR104 cap，故真正起限制作用的是 max-frequency。
+	 * 150MHz/SDR104。带宽依据：100MHz×4bit×SDR=400Mbps 已顶满，实测
+	 * TCP 297~301Mbps 即为该上限的 75% 效率。
+	 *
+	 * 上一轮升频失败的直接原因是 dw_mci_v2_execute_tuning() 首次调用
+	 * 直接继承固件相位、不做 mmc_send_tuning() 校验，148.5MHz 下误报
+	 * "Successfully tuned phase to 0"，随后首次数据访问即 EILSEQ(-84)，
+	 * SDIO 无法初始化 -> aic8800_bsp probe 失败 -> WiFi/BT 全挂。
+	 * 该假成功已在驱动侧修复（继承相位需实测通过，否则进入相位扫描），
+	 * 本次用于验证 148.5MHz 下是否存在可用采样相位。
+	 *
+	 * 若扫描后仍全相位失败，说明 3.3V 信号完整性不足，回退 100MHz；
+	 * 若可用，也仅代表实验通过，量产还需评估 PVT 一致性。
+	 * 注意：dw_mci_rockchip_probe() 的 "EXPERIMENT: force UHS caps on
+	 * SD slot" 已强制打开 SDR104 cap，真正起限制作用的是 max-frequency。
 	 */
-	max-frequency = <100000000>;
+	max-frequency = <150000000>;
 	no-sd;
 	no-mmc;
 	bus-width = <4>;
@@ -65,8 +73,36 @@
 	logic-remove-card;
 	pinctrl-names = "default";
 	pinctrl-0 = <&sdmmc1m0_bus4 &sdmmc1m0_clk &sdmmc1m0_cmd>;
-	sd-uhs-sdr50;
+	sd-uhs-sdr104;
 	status = "okay";
+};
+
+/*
+ * SDIO 引脚驱动能力：默认 level 2，升频 148.5MHz 后提高到 level 3
+ * （与 SoC 原生 SD 卡 sdmmc0 引脚档位一致），增强 CLK/CMD/DATA 边沿驱动。
+ */
+&sdmmc1m0_bus4 {
+	rockchip,pins =
+		/* sdmmc1_d0_m0 */
+		<1 RK_PB4 2 &pcfg_pull_up_drv_level_3>,
+		/* sdmmc1_d1_m0 */
+		<1 RK_PB5 2 &pcfg_pull_up_drv_level_3>,
+		/* sdmmc1_d2_m0 */
+		<1 RK_PB6 2 &pcfg_pull_up_drv_level_3>,
+		/* sdmmc1_d3_m0 */
+		<1 RK_PB7 2 &pcfg_pull_up_drv_level_3>;
+};
+
+&sdmmc1m0_clk {
+	rockchip,pins =
+		/* sdmmc1_clk_m0 */
+		<1 RK_PC1 2 &pcfg_pull_up_drv_level_3>;
+};
+
+&sdmmc1m0_cmd {
+	rockchip,pins =
+		/* sdmmc1_cmd_m0 */
+		<1 RK_PC0 2 &pcfg_pull_up_drv_level_3>;
 };
 
 &pinctrl{

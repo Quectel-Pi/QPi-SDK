@@ -32,7 +32,15 @@
 #define IMX477_REG_VTS                  0x0340
 #define IMX477_XVCLK_FREQ               24000000
 #define IMX477_LINK_FREQ                1050000000LL
-#define IMX477_PIXEL_RATE               420000000LL
+/*
+ * Measured on hardware: hts x vts x fps = 4512 x 3725 x 50 = 840 Mpixel/s,
+ * i.e. twice what a 2-lane RAW10 link at 1050MHz would imply. AIQ turns the
+ * exposure in lines into seconds with this value, so a halved value makes AE
+ * believe it already reached its target while the real integration time is
+ * only half of it (image about one stop dark, frame rate twice the reported
+ * one). Keep it in sync with the mode timing below.
+ */
+#define IMX477_PIXEL_RATE               840000000LL
 #define IMX477_VTS_MAX                  0xffff
 #define IMX477_EXPOSURE_MIN             4
 #define IMX477_EXPOSURE_MARGIN          61
@@ -119,8 +127,8 @@ static const struct imx477_reg imx477_global_regs[] = {
 
 static const struct imx477_reg imx477_1080p30_regs[] = {
 	{ 0x0112, 0x0A }, { 0x0113, 0x0A }, { 0x0114, 0x01 },
-	{ 0x0342, 0x11 }, { 0x0343, 0xA0 }, { 0x0340, 0x0C },
-	{ 0x0341, 0x1E }, { 0x0344, 0x00 }, { 0x0345, 0x1C },
+	{ 0x0342, 0x11 }, { 0x0343, 0xA0 }, { 0x0340, 0x18 },
+	{ 0x0341, 0x3C }, { 0x0344, 0x00 }, { 0x0345, 0x1C },
 	{ 0x0346, 0x00 }, { 0x0347, 0x14 }, { 0x0348, 0x0F },
 	{ 0x0349, 0xBB }, { 0x034A, 0x0B }, { 0x034B, 0xCB },
 	{ 0x0220, 0x00 }, { 0x0221, 0x11 }, { 0x0381, 0x01 },
@@ -159,7 +167,8 @@ static const struct imx477_mode imx477_modes[] = {
 		.width = 1920,
 		.height = 1080,
 		.hts = 4512,
-		.vts = 3102,
+		/* 4512 x 6204 / 840MHz = 33.3ms, i.e. 30fps for this mode */
+		.vts = 6204,
 		.reg_list = imx477_1080p30_regs,
 	},
 };

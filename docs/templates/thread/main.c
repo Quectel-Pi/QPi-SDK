@@ -3,14 +3,15 @@
  *  Quectel M2 (RK3576) 多线程示例 (pthread)
  * ------------------------------------------------------------
  *  功能: 创建多个工作线程并发运行, 主线程等待回收
- *  预期现象: 各线程交替打印, 最后主线程输出回收结果
+ *  预期现象: 各线程打印执行进度（顺序不固定），全部回收成功后主线程打印完成信息
  * ============================================================
- *  编译链接: pthread 库 (Makefile 已加 -lpthread)
+ * 编译链接: CMake 配置 Threads::Threads
  */
 
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 #define THREADS {{THREADS}}
@@ -39,17 +40,26 @@ int main(void)
 
     printf("Creating %d threads, each loops %d times...\n", THREADS, LOOPS);
 
+    int created = 0, status = 0;
     for (int i = 0; i < THREADS; i++) {
         args[i].id = i;
-        if (pthread_create(&tids[i], NULL, worker, &args[i]) != 0) {
-            perror("pthread_create");
-            return 1;
+        int rc = pthread_create(&tids[i], NULL, worker, &args[i]);
+        if (rc != 0) {
+            fprintf(stderr, "pthread_create: %s\n", strerror(rc));
+            status = 1;
+            break;
+        }
+        ++created;
+    }
+
+    for (int i = 0; i < created; i++) {
+        int rc = pthread_join(tids[i], NULL);
+        if (rc != 0) {
+            fprintf(stderr, "pthread_join: %s\n", strerror(rc));
+            status = 1;
         }
     }
 
-    for (int i = 0; i < THREADS; i++)
-        pthread_join(tids[i], NULL);
-
-    printf("All threads joined. Done!\n");
-    return 0;
+    if (!status) printf("All threads joined. Done!\n");
+    return status;
 }

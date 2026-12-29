@@ -320,6 +320,14 @@ static int rkce_ahash_hmac_setkey(struct crypto_ahash *tfm, const uint8_t *key, 
 		rk_err("keylen %u > %lu invalid\n", keylen, PAGE_SIZE);
 		return -EINVAL;
 	}
+	if (keylen && !key)
+		return -EINVAL;
+
+	rkce_cma_free(ctx->key_td);
+	rkce_cma_free(ctx->user_key);
+	ctx->key_td = NULL;
+	ctx->user_key = NULL;
+	memset(ctx->td_buf->key, 0, sizeof(ctx->td_buf->key));
 
 	if (keylen <= blocksize) {
 		memcpy(ctx->td_buf->key, key, keylen);
@@ -340,6 +348,8 @@ static int rkce_ahash_hmac_setkey(struct crypto_ahash *tfm, const uint8_t *key, 
 	if (!ctx->key_td) {
 		rk_err("rkce_cma_alloc key_td failed.\n");
 		ret = -ENOMEM;
+		rkce_cma_free(ctx->user_key);
+		ctx->user_key = NULL;
 		goto exit;
 	}
 

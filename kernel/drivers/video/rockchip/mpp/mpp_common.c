@@ -1816,7 +1816,7 @@ mpp_task_attach_fd(struct mpp_task *task, int fd)
 	if (fd <= 0 || !dma || !mpp)
 		return ERR_PTR(-EINVAL);
 
-	if (task->mem_count > mem_num) {
+	if (task->mem_count >= mem_num) {
 		mpp_err("mem_count %d must less than %d\n", task->mem_count, mem_num);
 		return ERR_PTR(-ENOMEM);
 	}

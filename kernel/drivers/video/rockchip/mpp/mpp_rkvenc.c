@@ -287,6 +287,8 @@ static int rkvenc_extract_task_msg(struct rkvenc_task *task,
 				mpp_err("copy_from_user reg failed\n");
 				return -EIO;
 			}
+			if (task->w_req_cnt >= ARRAY_SIZE(task->w_reqs))
+				return -EOVERFLOW;
 			memcpy(&task->w_reqs[task->w_req_cnt++],
 			       req, sizeof(*req));
 		} break;
@@ -307,6 +309,8 @@ static int rkvenc_extract_task_msg(struct rkvenc_task *task,
 			if (ret)
 				return ret;
 
+			if (task->r_req_cnt >= ARRAY_SIZE(task->r_reqs))
+				return -EOVERFLOW;
 			memcpy(&task->r_reqs[task->r_req_cnt++],
 			       req, sizeof(*req));
 		} break;
@@ -612,6 +616,10 @@ static int rkvenc_result(struct mpp_dev *mpp,
 			/* set register L2 */
 			if (req->offset >= RKVENC_L2_OFFSET) {
 				int off = req->offset - RKVENC_L2_OFFSET;
+				size_t max_size = sizeof(task->reg_l2);
+
+				if (off > max_size || req->size > max_size - off)
+					return -EINVAL;
 
 				if (copy_to_user(req->data,
 						 (u8 *)task->reg_l2 + off,
@@ -620,6 +628,12 @@ static int rkvenc_result(struct mpp_dev *mpp,
 					return -EIO;
 				}
 			} else {
+				size_t max_size = sizeof(task->reg);
+
+				if (req->offset > max_size ||
+				    req->size > max_size - req->offset)
+					return -EINVAL;
+
 				if (copy_to_user(req->data,
 						 (u8 *)task->reg + req->offset,
 						 req->size)) {

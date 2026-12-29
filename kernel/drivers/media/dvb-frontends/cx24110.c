@@ -284,7 +284,8 @@ static int cx24110_set_symbolrate (struct cx24110_state* state, u32 srate)
 	tmp=(tmp%BDRI)<<1;
 	ratio=(ratio<<1)+(tmp/BDRI);
 
-	dprintk("srate= %d (range %d, up to %d)\n", srate,i,bands[i]);
+	dprintk("srate= %d (range %d, up to %d)\n", srate, i,
+		bands[min_t(int, i, ARRAY_SIZE(bands) - 1)]);
 	dprintk("fclk = %d\n", fclk);
 	dprintk("ratio= %08x\n", ratio);
 

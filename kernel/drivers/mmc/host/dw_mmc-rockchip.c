@@ -291,7 +291,18 @@ static int dw_mci_v2_execute_tuning(struct dw_mci_slot *slot, u32 opcode)
 		else
 			i = clk_get_phase(priv->sample_clk) / 90;
 		degree = degrees[i];
-		goto done;
+		/*
+		 * 100MHz 及以下沿用原来的继承行为。升到 100MHz 以上时必须用
+		 * 一次真实的 tuning 传输校验继承相位，否则坏相位会被直接当成
+		 * "Successfully tuned" 返回，错误拖到首次数据访问才以 EILSEQ(-84)
+		 * 暴露（SDIO 升到 148.5MHz 时已复现）。校验失败则进入下面的
+		 * 相位扫描；扫描仍失败会返回 -EIO，由调用者继续做 1° 细扫。
+		 */
+		if (mmc->ios.clock <= 100000000 ||
+		    !mmc_send_tuning(mmc, opcode, NULL))
+			goto done;
+		dev_info(host->dev, "Inherited phase %d is bad, start sweep\n",
+			 degree);
 	}
 
 	/*

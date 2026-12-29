@@ -4,8 +4,8 @@
 # ============================================================================
 # 功能: 通过 overlay 机制, 把客户自定义应用/脚本/服务追加到文件系统镜像
 #   - 解压/挂载文件系统镜像
-#   - 从 overlay/overlay-debian/ 目录追加文件 (目录结构 == rootfs 路径)
-#   - 删除指定文件
+#   - 从 overlay/overlay-debian/ 新增/覆盖文件及软链接 (目录结构 == rootfs 路径)
+#   - 按 REMOVE.txt 删除文件、软链接及空目录
 #   - 重新打包文件系统镜像
 #
 # 用法:
@@ -14,10 +14,10 @@
 #   ./build-rootfs.sh remove <路径> [镜像]   # 从镜像删除文件
 #   ./build-rootfs.sh extract <镜像> <目录>  # 解压镜像到目录 (挂载或 debugfs)
 #   ./build-rootfs.sh repack <目录> <镜像>   # 从目录重新打包镜像
-#   ./build-rootfs.sh clean                  # 清理工作目录
+#   ./build-rootfs.sh clean                  # 仅清理 rootfs-overlay.img
 #
 # 参数:
-#   镜像   文件系统镜像路径 (默认 prebuilds/base_image/rootfs.img)
+#   镜像   文件系统镜像路径 (默认 prebuilds/debian/base_image/rootfs.img)
 #   overlay 目录 (默认 ../overlay/overlay-debian)
 #
 # 产物:
@@ -28,8 +28,9 @@ set -euo pipefail
 TOOLS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$TOOLS_DIR/.." && pwd)"
 OVERLAY_DIR="${OVERLAY_DIR:-$ROOT_DIR/overlay/overlay-debian}"
+OVERLAY_DIR="$(realpath -m "$OVERLAY_DIR")"
 WORK_DIR="$ROOT_DIR/build"
-DEFAULT_IMG="$ROOT_DIR/prebuilds/base_image/rootfs.img"
+DEFAULT_IMG="$ROOT_DIR/prebuilds/debian/base_image/rootfs.img"
 OUT_IMG="$WORK_DIR/rootfs-overlay.img"
 
 # ----------------------------------------------------------------------------
@@ -40,6 +41,29 @@ log_info() { echo -e "${CYAN}[INFO]${NC} $1"; }
 log_ok()   { echo -e "${GREEN}[OK]${NC} $1"; }
 log_warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
 log_err()  { echo -e "${RED}[ERROR]${NC} $1"; }
+fail() { log_err "$*" >&2; exit 1; }
+source "$TOOLS_DIR/rootfs-overlay.sh"
+ROOTFS_OVERLAY_PROFILE=debian
+REMOVE_LIST="$OVERLAY_DIR/REMOVE.txt"
+
+# 与 build-kernel.sh 保持相同的继承 FD 协议，不允许仅凭环境变量跳过 flock。
+acquire_debian_lock() {
+    local lock="$WORK_DIR/.debian.lock" identity
+    command -v flock >/dev/null || { log_err "缺少 flock" >&2; return 1; }
+    mkdir -p "$WORK_DIR" || return 1
+    [ ! -L "$lock" ] || { log_err "锁文件不能是符号链接" >&2; return 1; }
+    if [ -n "${QPI_DEBIAN_LOCK_FD:-}" ]; then
+        [ "$QPI_DEBIAN_LOCK_FD" = 9 ] || { log_err "无效的继承锁 FD" >&2; return 1; }
+        identity="$(stat -Lc '%d:%i' "$lock")" || return 1
+        [ "$(stat -Lc '%d:%i' /proc/self/fd/9 2>/dev/null)" = "$identity" ] || {
+            log_err "继承锁 FD 与 Debian 锁文件不匹配" >&2; return 1;
+        }
+    else
+        exec 9>"$lock" || return 1
+    fi
+    flock -n -x 9 || { log_err "已有 Debian 内核/rootfs 任务运行" >&2; return 1; }
+    export QPI_DEBIAN_LOCK_FD=9
+}
 
 # ----------------------------------------------------------------------------
 # 环境检查
@@ -63,8 +87,10 @@ check_env() {
 # ----------------------------------------------------------------------------
 img_type() {
     local img="$1"
-    file -b "$img" | grep -q "ext4" && echo "ext4" && return
-    file -b "$img" | grep -q "squashfs" && echo "squashfs" && return
+    local description
+    description="$(file -Lb "$img")" || return 1
+    [[ "$description" == *ext4* ]] && echo "ext4" && return
+    [[ "$description" == *squashfs* ]] && echo "squashfs" && return
     echo "unknown"
 }
 
@@ -83,48 +109,22 @@ apply_overlay() {
     [ "$type" = "ext4" ] || { log_err "仅支持 ext4 镜像 (当前: $type)"; return 1; }
 
     mkdir -p "$WORK_DIR"
+    [[ ! "$img" -ef "$OUT_IMG" ]] ||
+        fail "输入镜像不能与输出镜像相同: $img"
     # 工作副本 (不污染源镜像)
-    cp --reflink=auto -f "$img" "$OUT_IMG" 2>/dev/null || cp -f "$img" "$OUT_IMG"
+    cp --reflink=auto --remove-destination -T "$img" "$OUT_IMG"
 
     log_info "应用 overlay: $OVERLAY_DIR → $OUT_IMG"
-    local total=0 written=0
-    while IFS= read -r f; do
-        total=$((total+1))
-        local rel target subdir cur=""
-        rel="${f#"$OVERLAY_DIR"/}"
-        case "$rel" in
-            README.md|*.dts|*.dtbo)
-                total=$((total-1))
-                log_info "跳过非 rootfs 文件: $rel"
-                continue
-                ;;
-        esac
-        target="/$rel"
-        subdir="$(dirname "$target")"
-
-        # 逐级创建目录
-        IFS='/' read -r -a parts <<< "$subdir"
-        for p in "${parts[@]}"; do
-            [ -z "$p" ] && continue
-            cur="$cur/$p"
-            debugfs -w -R "mkdir $cur" "$OUT_IMG" < /dev/null > /dev/null 2>&1 || true
-        done
-
-        if debugfs -w -R "write $f $target" "$OUT_IMG" < /dev/null > /dev/null 2>&1; then
-            # 保留可执行权限
-            [ -x "$f" ] && debugfs -w -R "sif $target mode 0100755" "$OUT_IMG" < /dev/null > /dev/null 2>&1 || true
-            written=$((written+1))
-        else
-            log_warn "写入失败: $f -> $target"
-        fi
-    done < <(find "$OVERLAY_DIR" -type f)
+    ROOTFS_IMG="$OUT_IMG"
+    write_overlay
+    apply_deletions
 
     # 校验文件系统
     local rc=0
     e2fsck -f -y "$OUT_IMG" > /dev/null 2>&1 || rc=$?
     [ "$rc" -lt 4 ] || { log_err "e2fsck 发现未修复错误 ($rc)"; return 1; }
 
-    log_ok "overlay 应用完成: $written/$total 个文件写入 $OUT_IMG"
+    log_ok "overlay 文件、软链接及删除清单已回读校验"
     log_ok "产物: $OUT_IMG ($(du -h "$OUT_IMG" | cut -f1))"
     return 0
 }
@@ -139,14 +139,13 @@ remove_from_img() {
     command -v debugfs >/dev/null 2>&1 || { log_err "需要 debugfs"; return 1; }
 
     mkdir -p "$WORK_DIR"
-    cp --reflink=auto -f "$img" "$OUT_IMG" 2>/dev/null || cp -f "$img" "$OUT_IMG"
+    [[ ! "$img" -ef "$OUT_IMG" ]] ||
+        fail "输入镜像不能与输出镜像相同: $img"
+    cp --reflink=auto --remove-destination -T "$img" "$OUT_IMG"
 
     log_info "从镜像删除: $target_path"
-    if debugfs -w -R "rm $target_path" "$OUT_IMG" < /dev/null > /dev/null 2>&1; then
-        log_ok "已删除: $target_path"
-    else
-        log_warn "删除失败 (可能不存在): $target_path"
-    fi
+    ROOTFS_IMG="$OUT_IMG"
+    remove_image_path "$target_path"
 
     local rc=0
     e2fsck -f -y "$OUT_IMG" > /dev/null 2>&1 || rc=$?
@@ -193,6 +192,21 @@ repack_img() {
     local img="${2:-$OUT_IMG}"
     [ -d "$src" ] || { log_err "目录不存在: $src"; return 1; }
 
+    local resolved protected
+    resolved="$(realpath -m "$img")" || return 1
+    # 允许新的自定义输出，但禁止写入输入资源或仓库源码目录。
+    for protected in "$ROOT_DIR" / /etc /usr /bin /sbin /lib /lib64 /boot /dev /proc /sys /run; do
+        [ "$resolved" != "$protected" ] || { log_err "拒绝覆盖目录: $img"; return 1; }
+    done
+    case "$resolved" in
+        "$ROOT_DIR/build/"*) ;;
+        "$ROOT_DIR/"*|/etc/*|/usr/*|/bin/*|/sbin/*|/lib/*|/lib64/*|/boot/*|/dev/*|/proc/*|/sys/*|/run/*)
+            log_err "repack 输出不能写入输入资源、系统资源或仓库源码: $img"; return 1 ;;
+    esac
+    case "$resolved/" in
+        "$(realpath -m "$src")/"*) log_err "输出不能位于 repack 输入目录内: $img"; return 1 ;;
+    esac
+    [ ! -e "$img" ] && [ ! -L "$img" ] || { log_err "拒绝覆盖现有输出: $img"; return 1; }
     mkdir -p "$WORK_DIR"
     log_info "重新打包: $src → $img"
 
@@ -202,6 +216,8 @@ repack_img() {
     # 预留 10% 空间 + 64MB 元数据
     local total_mb=$((size_mb + size_mb / 10 + 64))
 
+    # noclobber 在创建时再次排除并发出现的文件/软链。
+    (set -o noclobber; : > "$img") || { log_err "拒绝覆盖现有输出: $img"; return 1; }
     truncate -s "${total_mb}M" "$img"
     printf 'y\n' | mkfs.ext4 -q -F -d "$src" "$img" 2>/dev/null || { log_err "打包失败 (mkfs.ext4)"; return 1; }
 
@@ -218,7 +234,13 @@ repack_img() {
 # ----------------------------------------------------------------------------
 cmd_clean() {
     log_info "清理工作目录..."
-    rm -rf "$WORK_DIR"
+    [ ! -L "$WORK_DIR/extracted" ] || { log_err "extracted 不能是符号链接"; return 1; }
+    if mountpoint -q "$WORK_DIR/extracted" 2>/dev/null ||
+        { [ -d "$WORK_DIR/extracted" ] && findmnt -rn -o TARGET | grep -Fq "$WORK_DIR/extracted/"; }; then
+        log_err "extracted 内存在挂载，拒绝清理"; return 1
+    fi
+    rm -f "$OUT_IMG"
+    rm -rf "$WORK_DIR/extracted"
     log_ok "清理完成"
 }
 
@@ -227,6 +249,9 @@ cmd_clean() {
 # ----------------------------------------------------------------------------
 main() {
     local cmd="${1:-help}"
+    case "$cmd" in
+        apply|remove|extract|repack|clean) acquire_debian_lock || return 1 ;;
+    esac
     case "$cmd" in
         check)
             check_env

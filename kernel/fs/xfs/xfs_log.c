@@ -2042,6 +2042,8 @@ xlog_sync(
 	trace_xlog_iclog_sync(iclog, _RET_IP_);
 
 	count = xlog_calc_iclog_size(log, iclog, &roundoff);
+	if (WARN_ON_ONCE(roundoff > count || iclog->ic_offset > count))
+		return;
 
 	/*
 	 * If we have a ticket, account for the roundoff via the ticket
@@ -2062,6 +2064,8 @@ xlog_sync(
 	size = iclog->ic_offset;
 	if (xfs_has_logv2(log->l_mp))
 		size += roundoff;
+	if (WARN_ON_ONCE(size > count))
+		return;
 	iclog->ic_header.h_len = cpu_to_be32(size);
 
 	XFS_STATS_INC(log->l_mp, xs_log_writes);

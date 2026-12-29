@@ -219,11 +219,14 @@ int rga_virtual_memory_check(void *vaddr, u32 w, u32 h, u32 format, int fd)
 int rga_dma_memory_check(struct rga_dma_buffer *rga_dma_buffer, struct rga_img_info_t *img)
 {
 	int ret = 0;
-	void *vaddr;
+	void *vaddr = NULL;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
-	struct iosys_map map;
+	struct iosys_map map = {};
 #endif
 	struct dma_buf *dma_buf;
+
+	if (!rga_dma_buffer || !img)
+		return -EINVAL;
 
 	dma_buf = rga_dma_buffer->dma_buf;
 

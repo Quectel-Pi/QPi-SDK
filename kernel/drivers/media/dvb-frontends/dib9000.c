@@ -1044,7 +1044,7 @@ static int dib9000_risc_apb_access_write(struct dib9000_state *state, u32 addres
 	if (address >= 1024 || !state->platform.risc.fw_is_running)
 		return -EINVAL;
 
-	if (len > 18)
+	if (len == 0 || len > 18)
 		return -EINVAL;
 
 	/* dprintk( "APB access through wr fw %d %x\n", address, attribute); */
@@ -1061,16 +1061,16 @@ static int dib9000_risc_apb_access_write(struct dib9000_state *state, u32 addres
 
 static int dib9000_fw_memmbx_sync(struct dib9000_state *state, u8 i)
 {
-	u8 index_loop = 10;
+	int index_loop = 10;
 
 	if (!state->platform.risc.fw_is_running)
 		return 0;
 	dib9000_risc_mem_write(state, FE_MM_RW_SYNC, &i);
 	do {
 		dib9000_risc_mem_read(state, FE_MM_RW_SYNC, state->i2c_read_buffer, 1);
-	} while (state->i2c_read_buffer[0] && index_loop--);
+	} while (state->i2c_read_buffer[0] && --index_loop > 0);
 
-	if (index_loop > 0)
+	if (!state->i2c_read_buffer[0])
 		return 0;
 	return -EIO;
 }

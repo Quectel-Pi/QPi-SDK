@@ -2,14 +2,14 @@
 # ============================================================================
 # fetch-base-image.sh - 一键下载 M2 编译资源包并生成 sysroot
 # ============================================================================
-# 背景: prebuilds/base_image 对应 Quectel 官方发布的"Quectel_Pi_M2编译资源包"
+# 背景: prebuilds/debian/base_image 对应 Quectel 官方发布的"Quectel_Pi_M2编译资源包"
 #       (zip, 内含 rootfs.img / update.img / parameter.txt 等)。
-#       prebuilds/debian-sysroot 是从 base_image/rootfs.img 解出的 Debian 应用编译 sysroot。
+#       prebuilds/debian/sysroot 是从 base_image/rootfs.img 解出的 Debian 应用编译 sysroot。
 #
-# 本脚本下载的固件与提取出的 Debian sysroot 均保存在 prebuilds/：
-#   1. 下载 Quectel_Pi_M2编译资源包.zip
-#   2. 解压并整理为 prebuilds/base_image/
-#   3. 调用 tools/extract-sysroot.sh 生成 prebuilds/debian-sysroot/（可用 QPI_SYSROOT 覆盖）
+# 本脚本下载的固件与提取出的 Debian sysroot 均保存在 prebuilds/debian/：
+#   1. 下载 Quectel_Pi_M2编译资源包.zip 到 downloads/
+#   2. 解压并整理为 prebuilds/debian/base_image/
+#   3. 调用 tools/extract-sysroot.sh 生成 prebuilds/debian/sysroot/（可用 QPI_SYSROOT 覆盖）
 #
 # 用法:
 #   ./tools/fetch-base-image.sh                        # 使用默认官方下载地址
@@ -23,9 +23,9 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PREBUILTS_DIR="$ROOT_DIR/prebuilds"
+PREBUILTS_DIR="$ROOT_DIR/prebuilds/debian"
 BASE_IMAGE_DIR="$PREBUILTS_DIR/base_image"
-SYSROOT_DIR="${QPI_SYSROOT:-$PREBUILTS_DIR/debian-sysroot}"
+SYSROOT_DIR="${QPI_SYSROOT:-$PREBUILTS_DIR/sysroot}"
 
 DEFAULT_URL="https://developer.quectel.com/doc/files/Quectel_Pi_M2%E7%BC%96%E8%AF%91%E8%B5%84%E6%BA%90%E5%8C%85.zip"
 URL="$DEFAULT_URL"
@@ -58,7 +58,7 @@ done
 
 ZIP_NAME="$(basename "$URL")"
 [ -n "$ZIP_NAME" ] || ZIP_NAME="Quectel_Pi_M2编译资源包.zip"
-ZIP_FILE="$PREBUILTS_DIR/$ZIP_NAME"
+ZIP_FILE="$PREBUILTS_DIR/downloads/$ZIP_NAME"
 
 # --- 前置检查 ---------------------------------------------------------------
 LOCAL_SRC=""
@@ -93,11 +93,11 @@ if [ "$DO_SYSROOT" = "1" ]; then
     done
     [ -x "$ROOT_DIR/tools/extract-sysroot.sh" ] || { log_err "缺少 $ROOT_DIR/tools/extract-sysroot.sh"; exit 1; }
 fi
-mkdir -p "$PREBUILTS_DIR"
+mkdir -p "$PREBUILTS_DIR/downloads"
 
 # 并发锁: 插件(容器内 docker.run)与宿主手动 buildenv 可能同时下载同一个 zip,
 # 并发 curl -C - 续传会互相追加导致文件膨胀 (即注释里"被重复断点续传撑坏的 zip")。
-# 加锁后同一 prebuilds/ 目录的 fetch 串行执行, 根除膨胀源。
+# 加锁后同一 prebuilds/debian/ 目录的 fetch 串行执行, 根除膨胀源。
 exec 9>"$PREBUILTS_DIR/.fetch.lock"
 if ! flock -x 9; then
     log_err "无法获取下载锁: $PREBUILTS_DIR/.fetch.lock"
@@ -217,34 +217,65 @@ fi
 SRC_DIR="$(dirname "$ROOTFS_IMG")"
 log_ok "找到 rootfs.img: $SRC_DIR/rootfs.img"
 
+# 完整性检查在备份/移动之前；也在安装后复查，失败时保留归档。
+check_base() {
+    local dir="$1" initialize="${2:-0}" f name file expected
+    for f in parameter.txt MiniLoaderAll.bin uboot.img misc.img boot.img recovery.img rootfs.img oem.img userdata.img; do
+        [[ -f "$dir/$f" && -s "$dir/$f" && ! -L "$dir/$f" ]] || { log_err "必要文件缺失/为空/不是普通文件: $dir/$f"; return 1; }
+    done
+    grep -q '^CMDLINE:.*mtdparts=' "$dir/parameter.txt" || { log_err "parameter.txt 缺少分区表"; return 1; }
+    expected="$(bash "$ROOT_DIR/tools/gen-package-file.sh" --dir "$dir" --print)" || {
+        log_err "无法生成完整分区清单: $dir"; return 1;
+    }
+    if [[ ! -e "$dir/package-file" && ! -L "$dir/package-file" && "$initialize" == 1 ]]; then
+        printf '%s\n' "$expected" > "$dir/package-file" || return 1
+    fi
+    [[ -f "$dir/package-file" && -s "$dir/package-file" && ! -L "$dir/package-file" ]] || {
+        log_err "package-file 缺失/为空/不是普通文件: $dir"; return 1;
+    }
+    while read -r name file _; do
+        [[ -n "$name" && "$name" != \#* && "$file" != RESERVED ]] || continue
+        [[ -n "$file" && "$file" != /* && "/$file/" != */../* && -f "$dir/$file" && -s "$dir/$file" && ! -L "$dir/$file" ]] || {
+            log_err "package-file 引用无效或缺失: $file"; return 1;
+        }
+    done < "$dir/package-file"
+    # 比较映射而非排版/顺序；原包清单不覆盖，缺分区或错误 RESERVED 均拒绝。
+    cmp -s <(awk 'NF && $1 !~ /^#/ {print $1, $2}' "$dir/package-file" | LC_ALL=C sort) \
+        <(awk 'NF && $1 !~ /^#/ {print $1, $2}' <<< "$expected" | LC_ALL=C sort) || {
+        log_err "package-file 与 parameter.txt 分区映射不一致: $dir"; return 1;
+    }
+}
+check_base "$SRC_DIR" 1 || exit 1
+
 # 处理已存在的 base_image
+[[ ! -L "$BASE_IMAGE_DIR" && ( ! -e "$BASE_IMAGE_DIR" || -d "$BASE_IMAGE_DIR" ) ]] || {
+    log_err "base_image 目标不是普通目录"; exit 1;
+}
 if [ -d "$BASE_IMAGE_DIR" ] && [ -n "$(ls -A "$BASE_IMAGE_DIR" 2>/dev/null)" ]; then
     if [ "$FORCE" = "1" ]; then
-        BAK="${BASE_IMAGE_DIR}.bak.$(date +%Y%m%d%H%M%S)"
-        mv "$BASE_IMAGE_DIR" "$BAK"
+        mkdir -p "$PREBUILTS_DIR/backups"
+        BAK="$PREBUILTS_DIR/backups/base_image.$(date +%Y%m%d%H%M%S)"
+        [[ ! -e "$BAK" && ! -L "$BAK" ]] || { log_err "备份目标已存在，未覆盖: $BAK"; exit 1; }
+        mv -T --no-clobber -- "$BASE_IMAGE_DIR" "$BAK"
+        [[ ! -e "$BASE_IMAGE_DIR" && ! -L "$BASE_IMAGE_DIR" ]] || { log_err "备份未完成"; exit 1; }
         log_warn "旧 base_image 已备份到: $BAK"
     else
-        log_err "prebuilds/base_image 已存在且非空"
+        log_err "prebuilds/debian/base_image 已存在且非空"
         log_err "请删除/备份后重试, 或设置 FORCE=1 自动备份"
         exit 1
     fi
 fi
 mkdir -p "$BASE_IMAGE_DIR"
 
-if [ "$SRC_DIR" = "$EXTRACT_DIR" ]; then
-    mv "$EXTRACT_DIR"/* "$EXTRACT_DIR"/.[!.]* "$BASE_IMAGE_DIR"/ 2>/dev/null || true
-else
-    mv "$SRC_DIR"/* "$SRC_DIR"/.[!.]* "$BASE_IMAGE_DIR"/ 2>/dev/null || true
-fi
+shopt -s nullglob dotglob
+FILES=("$SRC_DIR"/*)
+shopt -u nullglob dotglob
+[[ ${#FILES[@]} -gt 0 ]] || { log_err "资源目录为空: $SRC_DIR"; exit 1; }
+mv -- "${FILES[@]}" "$BASE_IMAGE_DIR"/ || { log_err "移动资源失败，归档已保留"; exit 1; }
+check_base "$BASE_IMAGE_DIR" || exit 1
 log_ok "base_image 已生成: $BASE_IMAGE_DIR"
 ls -lh "$BASE_IMAGE_DIR" | sed 's/^/  /'
 
-if [ "$KEEP_ZIP" != "1" ]; then
-    rm -f "$ZIP_FILE"
-    log_info "已删除下载的 zip (如需保留请加 --keep-zip)"
-else
-    log_info "zip 保留在: $ZIP_FILE"
-fi
 rm -rf "$EXTRACT_DIR"
 trap - EXIT
 
@@ -255,6 +286,13 @@ if [ "$DO_SYSROOT" = "1" ]; then
         "$BASE_IMAGE_DIR/rootfs.img" "$SYSROOT_DIR"
 else
     log_info "[3/3] 跳过 sysroot 生成 (--no-sysroot)"
+fi
+
+if [ "$KEEP_ZIP" != "1" ]; then
+    rm -f "$ZIP_FILE"
+    log_info "已删除下载的 zip (如需保留请加 --keep-zip)"
+else
+    log_info "zip 保留在: $ZIP_FILE"
 fi
 
 echo

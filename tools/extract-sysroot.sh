@@ -2,7 +2,7 @@
 # ============================================================================
 # extract-sysroot.sh - 从 rootfs.img (ext4) 完整提取交叉编译 sysroot
 # ============================================================================
-# 背景: prebuilds/debian-sysroot 是 rootfs.img 解出来的完整根文件系统,
+# 背景: prebuilds/debian/sysroot 是 rootfs.img 解出来的完整根文件系统,
 #       但直接 7z 解压会丢失符号链接 (7z 把 symlink 当普通文件解,
 #       内容=target 字符串), 导致 13437 个 .so 链接全坏, 交叉编译崩溃。
 #
@@ -15,7 +15,7 @@
 #   6. 验证: 符号链接数量 / libc.so 链接脚本 / 关键头文件 / 交叉编译 hello
 #
 # 用法:
-#   ./tools/extract-sysroot.sh                        # 默认: prebuilds/base_image/rootfs.img -> prebuilds/debian-sysroot
+#   ./tools/extract-sysroot.sh                        # 默认: prebuilds/debian/base_image/rootfs.img -> prebuilds/debian/sysroot
 #   ./tools/extract-sysroot.sh <rootfs.img> <输出目录>
 #   FORCE=1 ./tools/extract-sysroot.sh                # 输出目录已存在时自动备份为 sysroot.bak.<时间戳>
 #
@@ -23,9 +23,9 @@
 # ============================================================================
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-IMG="${1:-$ROOT_DIR/prebuilds/base_image/rootfs.img}"
-OUT="${2:-${QPI_SYSROOT:-$ROOT_DIR/prebuilds/debian-sysroot}}"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+IMG="${1:-$ROOT_DIR/prebuilds/debian/base_image/rootfs.img}"
+OUT="${2:-${QPI_SYSROOT:-$ROOT_DIR/prebuilds/debian/sysroot}}"
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; CYAN='\033[0;36m'; NC='\033[0m'
 log_info() { echo -e "${CYAN}[INFO]${NC} $1"; }
@@ -93,11 +93,40 @@ emit_stage3_progress() { # <已处理链接数> <链接总数>
 }
 
 # --- 前置检查 --------------------------------------------------------------
+# 所有路径检查必须在 mkdir/备份之前，realpath -m 同时识别尾斜杠、.. 与软链接别名。
+IMG="$(realpath -m -- "$IMG")"
+OUT="$(realpath -m -- "$OUT")"
+for path in "$ROOT_DIR/tools/sysroot" "$ROOT_DIR/prebuilds/sysroot" "$ROOT_DIR/prebuilds/debian-sysroot"; do
+    path="$(realpath -m -- "$path")"
+    if [[ "$OUT" == "$path" || "$OUT" == "$path/"* ]]; then
+        log_err "旧 sysroot 入口已停用，请用 tools/migrate-sdk-layout.sh 检查并迁移到 prebuilds/debian/sysroot: $OUT"
+        exit 1
+    fi
+done
+DEFAULT_OUT="$(realpath -m -- "$ROOT_DIR/prebuilds/debian/sysroot")"
+for path in "$ROOT_DIR" "$ROOT_DIR/prebuilds" "$ROOT_DIR/sources" \
+            "$ROOT_DIR/kernel" "$ROOT_DIR/toolchains" "$ROOT_DIR/tools" "$ROOT_DIR/build/m2-linux" \
+            "$ROOT_DIR/prebuilds/linux" "$ROOT_DIR/prebuilds/debian/base_image" \
+            "$ROOT_DIR/prebuilds/debian/downloads" "$ROOT_DIR/prebuilds/debian/backups"; do
+    path="$(realpath -m -- "$path")"
+    if [[ "$OUT" == / || "$OUT" == "$path" || "$path" == "$OUT/"* ||
+                    ( "$path" != "$ROOT_DIR" && "$OUT" == "$path/"* &&
+                        ! ( "$path" == "$(realpath -m -- "$ROOT_DIR/prebuilds")" && "$OUT" == "$DEFAULT_OUT" ) ) ]]; then
+        log_err "拒绝覆盖仓库、原始资源、Linux 资源或其祖先: $OUT"
+        exit 1
+    fi
+done
+if [[ "$OUT" == "$IMG" || "$IMG" == "$OUT/"* || "$OUT" == "$IMG/"* ]]; then
+    log_err "输入输出存在包含关系: $IMG -> $OUT"
+    exit 1
+fi
+[[ ! -e "$OUT" || -d "$OUT" ]] || { log_err "输出不是目录: $OUT"; exit 1; }
 for t in 7z debugfs; do
     command -v "$t" >/dev/null 2>&1 || { log_err "缺少依赖工具: $t (请先安装 p7zip-full 和 e2fsprogs)"; exit 1; }
 done
 [ -f "$IMG" ] || { log_err "rootfs.img 不存在: $IMG"; exit 1; }
 
+mkdir -p "$(dirname "$OUT")"
 need_mb=$(du -m "$IMG" | cut -f1)
 avail_mb=$(df -Pm "$(dirname "$OUT")" | awk 'NR==2{print $4}')
 log_info "rootfs.img: $(du -h "$IMG" | cut -f1) (解压后约 ${need_mb}MB), 目标分区可用 ${avail_mb}MB"
@@ -110,7 +139,16 @@ fi
 if [ -d "$OUT" ] && [ -n "$(ls -A "$OUT" 2>/dev/null)" ]; then
     if [ "${FORCE:-0}" = "1" ]; then
         BAK="${OUT}.bak.$(date +%Y%m%d%H%M%S)"
-        mv "$OUT" "$BAK"
+        if [ "$OUT" = "$ROOT_DIR/prebuilds/debian/sysroot" ]; then
+            mkdir -p "$ROOT_DIR/prebuilds/debian/backups"
+            BAK="$ROOT_DIR/prebuilds/debian/backups/sysroot.$(date +%Y%m%d%H%M%S)"
+        fi
+        if [ -e "$BAK" ] || [ -L "$BAK" ]; then
+            log_err "备份目标已存在，未覆盖: $BAK"
+            exit 1
+        fi
+        mv -T --no-clobber -- "$OUT" "$BAK"
+        [[ ! -e "$OUT" && ! -L "$OUT" ]] || { log_err "备份未完成: $OUT"; exit 1; }
         log_warn "旧 sysroot 已备份到: $BAK"
     else
         log_err "输出目录已存在且非空: $OUT"
@@ -170,24 +208,28 @@ log_info "发现 $nlinks 个符号链接, 开始重建 ..."
 # --- 3/5: 重建符号链接 (target 取 7z 占位内容, 目录冲突时用 debugfs Fast link dest) ---
 rebuilt=0
 skipped=0
+link_failed=0
+ok=1  # 在重建阶段置失败，后续验收不得重置。
 seen=0
 # 每约 2.5% 上报一次 (nlinks 通常 1.3 万+, 逐条上报会把队列刷爆)
 link_step=$(( nlinks / 40 ))
 [ "${link_step}" -lt 1 ] && link_step=1
 while IFS= read -r p; do
     seen=$((seen + 1))
+    # debugfs 会把非 ASCII 文件名打印成 \xHH；解码后才能访问 7z 解出的真实 UTF-8 路径。
+    printf -v p '%b' "$p"
     if [ $((seen % link_step)) -eq 0 ]; then
         emit_stage3_progress "${seen}" "${nlinks}"
     fi
     f="$OUT$p"
-    # 跳过 dev/ 下的 (最后会整体清空)
-    case "$p" in /dev/*|/dev) continue ;; esac
+    # 仅排除不参与编译的设备树和 ext4 恢复目录。
+    case "$p" in /dev/*|/dev|/lost+found/*|/lost+found) skipped=$((skipped + 1)); continue ;; esac
     if [ ! -L "$f" ]; then
         # 7z 会把符号链接解成占位文件, 但若该符号链接同时是其他路径的父目录,
         # 7z 会把它解成"空目录" (如 /lib -> usr/lib). 非空目录不可删 (数据保护)
         if [ -d "$f" ] && [ -n "$(ls -A "$f" 2>/dev/null)" ]; then
-            log_warn "  跳过非空目录 (疑似符号链接冲突): $p"
-            skipped=$((skipped + 1))
+            log_err "  非空目录冲突，符号链接重建失败: $p"
+            link_failed=$((link_failed + 1)); ok=0
             continue
         fi
         # target 优先用 7z 占位文件内容 (已验证正确); 目录/缺失时用 debugfs:
@@ -199,17 +241,20 @@ while IFS= read -r p; do
             [ -z "$target" ] && target=$(debugfs -R "cat $p" "$IMG" 2>/dev/null | tr -d '\n\r')
         fi
         if [ -z "$target" ]; then
-            log_warn "  无法获取 target, 跳过: $p"
-            skipped=$((skipped + 1))
+            log_err "  无法获取 target，符号链接重建失败: $p"
+            link_failed=$((link_failed + 1)); ok=0
             continue
         fi
-        rm -rf "$f"
-        ln -s "$target" "$f"
+        if ! rm -rf -- "$f" || ! ln -s -- "$target" "$f"; then
+            log_err "  删除占位或创建符号链接失败: $p"
+            link_failed=$((link_failed + 1)); ok=0
+            continue
+        fi
         rebuilt=$((rebuilt + 1))
     fi
 done < "$WORK/symlinks.txt"
 emit_stage3_progress "${nlinks}" "${nlinks}"
-log_ok "符号链接重建完成: $rebuilt 个 (跳过 $skipped)"
+log_info "符号链接重建完成: $rebuilt 个 (预期跳过 $skipped，失败 $link_failed)"
 
 # --- 4/5: 清空 /dev + 修复权限 ----------------------------------------------
 emit_progress 0 0 90 "正在修复权限"
@@ -228,12 +273,14 @@ done
 # --- 5/5: 验证 ---------------------------------------------------------------
 emit_progress 0 0 94 "正在验证 sysroot"
 log_info "[4/5] 验证解压结果 ..."
-ok=1
 chk() { # 描述 判断命令
     if eval "$2"; then log_ok "  ✓ $1"; else log_err "  ✗ $1"; ok=0; fi
 }
 nlink_now=$(find "$OUT" -type l | wc -l)
-chk "符号链接数量 ($nlink_now 个, 期望 >13000)" "[ $nlink_now -gt 13000 ]"
+expected_links=$((nlinks - skipped))
+chk "符号链接重建无失败 ($link_failed 个失败)" "[ $link_failed -eq 0 ]"
+chk "符号链接数量 ($nlink_now 个；枚举 $nlinks、预期跳过 $skipped，至少应有 $expected_links)" \
+    "[ $nlinks -gt 1000 ] && [ $nlink_now -ge $expected_links ]"
 chk "libc.so 是链接脚本 (含 GROUP/INPUT)" "grep -q 'GROUP\|INPUT' '$OUT/usr/lib/aarch64-linux-gnu/libc.so'"
 chk "libc.so.6 存在" "[ -e '$OUT/usr/lib/aarch64-linux-gnu/libc.so.6' ]"
 chk "关键头文件 stdio.h 存在" "[ -f '$OUT/usr/include/stdio.h' ]"
@@ -276,6 +323,7 @@ if [ -n "$CC" ]; then
             log_err "  ✗ 产物不是 aarch64 ELF"; ok=0
         fi
     else
+        ok=0
         if grep -q 'relr\|unknown type' "$WORK/cc.err"; then
             log_warn "  ✗ 交叉编译链接失败: 新解压的 rootfs glibc 版本较新"
             log_warn "    (当前链接器不支持 .relr.dyn, 见 cc.err 摘要):"

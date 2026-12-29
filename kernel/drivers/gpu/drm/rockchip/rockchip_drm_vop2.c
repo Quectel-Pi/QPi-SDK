@@ -1596,6 +1596,9 @@ static void vop2_load_sdr2hdr_table(struct vop2_video_port *vp, int sdr2hdr_tf)
 	uint32_t sdr2hdr_oetf_dx_dxpow[64];
 	int i, bt1886_eotf_coe = 1;
 
+	if (!table || !regs)
+		return;
+
 	for (i = 0; i < 65; i++) {
 		/*
 		 * rk3568/rk3588 sdr2hdr bt1886 eotf dx << 1 by mistake, so add
@@ -11752,22 +11755,26 @@ static void rk3576_extra_alpha(struct vop2_video_port *vp, const struct vop2_zpo
 		for (i = 0; i < vp->nr_layers; i++) {
 			zpos = &vop2_zpos[i];
 			extra_win = vop2_find_win_by_phys_id(vop2, zpos->win_phys_id);
+			if (!extra_win)
+				continue;
 			if (extra_win->phys_id == ROCKCHIP_VOP2_ESMART1 ||
 			    extra_win->phys_id == ROCKCHIP_VOP2_ESMART3)
 				break;
 		}
 
+		if (!extra_win)
+			return;
+
 		/* check other win which zpos is higher than extra_win only can be esmart 1/3*/
 		for (; i < vp->nr_layers; i++) {
 			zpos = &vop2_zpos[i];
 			win = vop2_find_win_by_phys_id(vop2, zpos->win_phys_id);
+			if (!win)
+				continue;
 			if (win->phys_id != ROCKCHIP_VOP2_ESMART1 && win->phys_id != ROCKCHIP_VOP2_ESMART3)
 				DRM_ERROR("Only esmart1/3 can overlay from vp1: %s[%d],extra win:%s[%d]\n",
 					  win->name, win->zpos, extra_win->name, extra_win->zpos);
 		}
-
-		if (!extra_win)
-			return;
 		pstate = extra_win->base.state;
 		vpstate = to_vop2_plane_state(pstate);
 		fb = pstate->fb;

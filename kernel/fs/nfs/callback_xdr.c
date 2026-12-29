@@ -92,7 +92,7 @@ static __be32 decode_fh(struct xdr_stream *xdr, struct nfs_fh *fh)
 	if (unlikely(p == NULL))
 		return htonl(NFS4ERR_RESOURCE);
 	fh->size = ntohl(*p);
-	if (fh->size > NFS4_FHSIZE)
+	if (!fh->size || fh->size > NFS4_FHSIZE)
 		return htonl(NFS4ERR_BADHANDLE);
 	p = xdr_inline_decode(xdr, fh->size);
 	if (unlikely(p == NULL))

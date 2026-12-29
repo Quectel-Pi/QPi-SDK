@@ -1123,6 +1123,7 @@ _mali_osk_errcode_t _mali_ukk_open(void **context)
 {
 	u32 i;
 	struct mali_session_data *session;
+	bool dlbu_mapped = false;
 
 	/* allocated struct to track this session */
 	session = (struct mali_session_data *)_mali_osk_calloc(1, sizeof(struct mali_session_data));
@@ -1151,6 +1152,7 @@ _mali_osk_errcode_t _mali_ukk_open(void **context)
 		MALI_PRINT_ERROR(("Failed to map DLBU page into session\n"));
 		goto err_mmu;
 	}
+	dlbu_mapped = true;
 
 	if (0 != mali_dlbu_phys_addr) {
 		mali_mmu_pagedir_update(session->page_directory, MALI_DLBU_VIRT_ADDR, mali_dlbu_phys_addr,
@@ -1222,6 +1224,9 @@ err_time_line:
 err_soft:
 	mali_memory_session_end(session);
 err_session:
+	if (dlbu_mapped)
+		mali_mmu_pagedir_unmap(session->page_directory, MALI_DLBU_VIRT_ADDR,
+				       _MALI_OSK_MALI_PAGE_SIZE);
 	mali_mmu_pagedir_free(session->page_directory);
 err_mmu:
 	_mali_osk_wait_queue_term(session->wait_queue);

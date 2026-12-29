@@ -1941,7 +1941,8 @@ static int es7243e_probe(struct snd_soc_component *component)
 {
 	struct es7243e_priv *es7243e = snd_soc_component_get_drvdata(component);
 	int ret = 0;
-	u8 index, regv = 0, chn, work_mode, ratio_index, datbits;
+	u8 index, regv = 0, chn, work_mode, datbits;
+	int ratio_index;
 	u16 ratio;
 	u8 digital_vol[16], pga_gain[16];
 

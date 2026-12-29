@@ -2233,6 +2233,8 @@ static int rk628_hdmirx_status_show(struct seq_file *s, void *v)
 		seq_puts(s, "Unlock\n");
 
 	fmt = rk628_hdmirx_get_format(rk628);
+	if (fmt >= ARRAY_SIZE(bus_format_str))
+		fmt = 0;
 	seq_printf(s, "Color Format: %s\n", bus_format_str[fmt]);
 	rk628_hdmirx_read_timing(rk628, &timings);
 	htot = bt->width + bt->hfrontporch + bt->hsync + bt->hbackporch;

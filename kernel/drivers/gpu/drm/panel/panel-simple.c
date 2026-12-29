@@ -232,6 +232,7 @@ struct panel_simple {
 	bool ws_bl_present;
 	bool ws_auto;
 	bool ws_4_3;
+	bool ws_3_5;
 
 	struct gpio_desc *enable_gpio;
 	struct gpio_desc *reset_gpio;
@@ -419,11 +420,16 @@ static int panel_simple_attach_waveshare_backlight(struct panel_simple *panel,
 	if (!panel->ws_auto &&
 	    !of_device_is_compatible(dev->of_node, "waveshare,dsi-lcd-c"))
 		return 0;
-	if (panel->ws_auto)
-		panel->ws_4_3 = ws_panel_get_touch_address() == WS_TOUCH_4_3INCH;
+	if (panel->ws_auto) {
+		err = ws_panel_get_touch_address();
+		panel->ws_3_5 = err == WS_TOUCH_4_3INCH && ws_panel_is_3_5inch();
+		panel->ws_4_3 = err == WS_TOUCH_4_3INCH && !panel->ws_3_5;
+	}
 
-	if (panel->ws_4_3) {
-		np = of_parse_phandle(dev->of_node, "waveshare,4.3-profile", 0);
+	if (panel->ws_4_3 || panel->ws_3_5) {
+		np = of_parse_phandle(dev->of_node,
+				      panel->ws_3_5 ? "waveshare,3.5-profile" :
+				      "waveshare,4.3-profile", 0);
 		if (!np)
 			return -EINVAL;
 		err = of_drm_get_panel_orientation(np, &panel->orientation);
@@ -449,6 +455,17 @@ static int panel_simple_attach_waveshare_backlight(struct panel_simple *panel,
 	if (!panel->ws_bl)
 		return dev_err_probe(dev, -EPROBE_DEFER,
 				     "waveshare backlight controller not ready\n");
+
+	/*
+	 * 3.5-inch H has no 0x45 controller: skip every MCU/gate write and
+	 * trust the touch detection instead. No handoff from U-Boot.
+	 */
+	if (panel->ws_3_5) {
+		put_device(&panel->ws_bl->dev);
+		panel->ws_bl = NULL;
+		panel->ws_bl_present = true;
+		return 0;
+	}
 
 	if (!i2c_check_functionality(panel->ws_bl->adapter,
 				     I2C_FUNC_SMBUS_BYTE_DATA)) {
@@ -5463,7 +5480,9 @@ static int panel_simple_dsi_of_get_desc_data(struct device *dev,
 		if (err < 0)
 			return dev_err_probe(dev, err, "waiting for Waveshare identification\n");
 		if (err == WS_TOUCH_4_3INCH) {
-			np = of_parse_phandle(np, "waveshare,4.3-profile", 0);
+			np = of_parse_phandle(np, ws_panel_is_3_5inch() ?
+					      "waveshare,3.5-profile" :
+					      "waveshare,4.3-profile", 0);
 			if (!np)
 				return -EINVAL;
 		} else {

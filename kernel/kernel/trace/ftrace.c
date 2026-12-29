@@ -6410,7 +6410,6 @@ ftrace_graph_release(struct inode *inode, struct file *file)
 {
 	struct ftrace_graph_data *fgd;
 	struct ftrace_hash *old_hash, *new_hash;
-	struct trace_parser *parser;
 	int ret = 0;
 
 	if (file->f_mode & FMODE_READ) {
@@ -6424,15 +6423,12 @@ ftrace_graph_release(struct inode *inode, struct file *file)
 
 
 	if (file->f_mode & FMODE_WRITE) {
-
-		parser = &fgd->parser;
-
-		if (trace_parser_loaded((parser))) {
+		if (trace_parser_loaded(&fgd->parser)) {
 			ret = ftrace_graph_set_hash(fgd->new_hash,
-						    parser->buffer);
+						    fgd->parser.buffer);
 		}
 
-		trace_parser_put(parser);
+		trace_parser_put(&fgd->parser);
 
 		new_hash = __ftrace_hash_move(fgd->new_hash);
 		if (!new_hash) {

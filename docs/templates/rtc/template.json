@@ -5,7 +5,7 @@
   "tag": "RTC",
   "category": "外设",
   "description": "读取/设置 RTC 芯片（PCF8563）时间，并演示系统时间与 RTC 的同步。适合需要掉电保持时间的场景。",
-  "expected": "打印当前 RTC 时间，可手动设置新时间后再次读取验证。",
+  "expected": "默认只读 RTC；低电压无效标志报错。同步前先确认板端系统 UTC 可信，断电保持须有备用电池。",
   "difficulty": 1,
   "peripherals": [
     "RTC",
@@ -40,11 +40,11 @@
         },
         {
           "value": "sync",
-          "label": "系统时间写入 RTC"
+          "label": "将可信的系统 UTC 写入 RTC 并回读"
         },
         {
           "value": "both",
-          "label": "先读再写再读 (验证)"
+          "label": "打印原值，再将系统 UTC 写入 RTC 并回读"
         }
       ]
     }

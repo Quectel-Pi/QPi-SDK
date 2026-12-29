@@ -13276,9 +13276,6 @@ static void wl_free_wdev(struct bcm_cfg80211 *cfg)
 #endif /* CONFIG_PM && WL_CFG80211_P2P_DEV_IF */
 #if defined(WL_SELF_MANAGED_REGDOM) && (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 0, 0))
 		/* Making regd ptr NULL, to avoid reference/freeing by regulatory unregister */
-		if (wiphy->regd && (wiphy->regd == &const_regdom_default)) {
-			kfree(wiphy->regd);
-		}
 		wiphy->regd = NULL;
 #endif /* WL_SELF_MANAGED_REGDOM && KERNEL >= 4.0 */
 		wiphy_unregister(wdev->wiphy);

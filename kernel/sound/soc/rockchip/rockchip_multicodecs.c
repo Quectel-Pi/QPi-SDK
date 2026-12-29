@@ -309,6 +309,10 @@ static int mc_spk_event(struct snd_soc_dapm_widget *w,
 	case SND_SOC_DAPM_POST_PMU:
 		if (mc_data->pre_poweron_delayms)
 			msleep(mc_data->pre_poweron_delayms);
+		/*
+		 * 这里是 Speaker widget 上电的时刻，说明用户选的就是喇叭端口，
+		 * 直接开功放即可（不看耳机插拔）。
+		 */
 		gpiod_set_value_cansleep(mc_data->spk_ctl_gpio, 1);
 		break;
 	case SND_SOC_DAPM_PRE_PMD:
@@ -333,6 +337,20 @@ static const struct snd_soc_dapm_widget mc_dapm_widgets[] = {
 	SND_SOC_DAPM_SUPPLY("Speaker Power", SND_SOC_NOPM, 0, 0, NULL, 0),
 	SND_SOC_DAPM_SUPPLY("Headphone Power", SND_SOC_NOPM, 0, 0, NULL, 0),
 };
+
+/*
+ * 喇叭功放要不要打开，看的是"用户选的是哪个输出端口"，不是"耳机有没有插"。
+ *
+ * ACP 切端口时改的正是 DAPM 的 pin switch：
+ *   选 analog-output(喇叭)        -> Speaker pin = on,  Headphone pin = off
+ *   选 analog-output-headphones  -> Speaker pin = off, Headphone pin = on
+ * 所以读 Speaker 的 pin 状态就够了，端口选择天然优先于耳机插拔：只要选了
+ * 喇叭端口，即使耳机还插着，功放也要打开。
+ */
+static bool mc_spk_port_selected(struct snd_soc_card *card)
+{
+	return snd_soc_dapm_get_pin_status(&card->dapm, "Speaker") ? true : false;
+}
 
 static int mc_switch_get(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
 {
@@ -396,6 +414,26 @@ static int rk_multicodecs_hw_params(struct snd_pcm_substream *substream,
 	if (ret && ret != -ENOTSUPP) {
 		pr_err("Set cpu_dai sysclk(%uHZ) failed: %d\n", mclk, ret);
 		goto out;
+	}
+
+	/*
+	 * 喇叭功放控制（播放起流时兜底）。
+	 *
+	 * M2 的 "Speaker" 是 SND_SOC_DAPM_SPK，上游是 static 的 HPOL/HPOR，
+	 * DAPM 实际不会把它置为上电态，因此 mc_spk_event() 的 POST_PMU 分支
+	 * 不一定会执行；而 ACP 切端口时只改 DAPM pin switch，不碰本驱动自定义的
+	 * "spk switch"。所以这里在起流时按"端口选择"直接驱动 GPIO：
+	 *   选了喇叭端口   -> 打开功放（gpio4_B2_d 高 = PA 开）
+	 *   选了耳机端口   -> 关闭功放
+	 * 注意这里不看耳机插拔：用户选了喇叭就应该出声，哪怕耳机还插着。
+	 */
+	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK &&
+	    mc_data->spk_ctl_gpio) {
+		bool spk_sel = mc_spk_port_selected(rtd->card);
+
+		gpiod_set_value_cansleep(mc_data->spk_ctl_gpio, spk_sel ? 1 : 0);
+		dev_dbg(rtd->card->dev, "playback start: spk port selected=%d -> PA=%d\n",
+			spk_sel, spk_sel ? 1 : 0);
 	}
 
 	return 0;

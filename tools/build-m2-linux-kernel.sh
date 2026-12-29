@@ -10,14 +10,7 @@ FRAGMENTS=(rk3576.config cma.config quectel-pwm-fan.config quectel-exfat.config 
 DTS=rk3576-quectel-pi-m2-linux
 fail() { echo "ERROR: $*" >&2; exit 1; }
 case "$ACTION" in
-    status)
-        printf 'Kernel source: %s\nBuild source mirror: %s\nKernel output: %s\nConfig fragment: %s\n' \
-            "$KERNEL" "$OUT" "$OUT" "$CONFIG_DIR/qpi_m2_linux.config"
-        exit 0 ;;
-    help|-h|--help)
-        echo '用法: buildm2linux menuconfig|kernel|kernel-all|kernel-prepare|kernel-status'
-        exit 0 ;;
-    prepare|menuconfig|kernel|all) ;;
+    menuconfig|kernel|all) ;;
     *) fail "不支持的内核操作: $ACTION" ;;
 esac
 # Do not inherit the Debian application sysroot or compiler flags.
@@ -46,13 +39,9 @@ sync_kernel_source
 # disposable mirror rather than O= from the original Debian source tree.
 kmake() { make -C "$KERNEL" ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" "$@"; }
 config_hash="$(cat "$CONFIG_DIR/rockchip_linux_defconfig" "${FRAGMENTS[@]/#/$CONFIG_DIR/}" | sha256sum | cut -d' ' -f1)"
-if [[ ! -f "$OUT/.config" || "$ACTION" == prepare || ! -f "$OUT/.qpi-config.sha256" || "$(cat "$OUT/.qpi-config.sha256")" != "$config_hash" ]]; then
+if [[ ! -f "$OUT/.config" || ! -f "$OUT/.qpi-config.sha256" || "$(cat "$OUT/.qpi-config.sha256")" != "$config_hash" ]]; then
     kmake rockchip_linux_defconfig "${FRAGMENTS[@]}"
     printf '%s\n' "$config_hash" > "$OUT/.qpi-config.sha256"
-fi
-if [[ "$ACTION" == prepare ]]; then
-    echo "[OK] M2-Linux 内核配置已生成: $OUT/.config"
-    exit 0
 fi
 if [[ "$ACTION" == menuconfig ]]; then
     before="$(mktemp "$OUT/.config-before.XXXXXX")"
@@ -132,5 +121,5 @@ if [[ "$ACTION" == all ]]; then
     QPI_M2_LINUX_BOOT_IMAGE="$OUT/boot.img" \
     QPI_M2_LINUX_MODULE_OVERLAY="$MODULE_OVERLAY" \
     QPI_M2_LINUX_DTB="$OUT/arch/arm64/boot/dts/rockchip/$DTS.dtb" \
-        bash "$SDK_TOP/tools/build-m2-linux-from-base.sh" all
+        bash "$SDK_TOP/tools/build-m2-linux-from-base.sh" rootfs
 fi

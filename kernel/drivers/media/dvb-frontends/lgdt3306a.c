@@ -2223,6 +2223,8 @@ static int lgdt3306a_probe(struct i2c_client *client,
 	return 0;
 
 err_kfree:
+	if (state && state->muxc)
+		i2c_mux_del_adapters(state->muxc);
 	kfree(state);
 err_fe:
 	kfree(config);

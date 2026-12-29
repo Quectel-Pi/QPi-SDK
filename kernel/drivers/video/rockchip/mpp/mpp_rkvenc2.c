@@ -1262,10 +1262,15 @@ static void *rkvenc2_prepare(struct mpp_dev *mpp, struct mpp_task *mpp_task)
 	s32 core_id;
 	u32 i;
 
+	if (!mpp_task)
+		return NULL;
+
 	spin_lock_irqsave(&queue->running_lock, flags);
 
 	core_idle = queue->core_idle;
 	core_id_max = queue->core_id_max;
+	if (core_id_max >= BITS_PER_LONG)
+		core_id_max = BITS_PER_LONG - 1;
 
 	for (i = 0; i <= core_id_max; i++) {
 		struct mpp_dev *mpp = queue->cores[i];

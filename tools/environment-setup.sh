@@ -3,9 +3,28 @@
 # Quectel M2 交叉编译环境
 # 下载/提取资源在 prebuilds/，工具链入口在 toolchains/，源码在 kernel/。
 TOOLS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "$TOOLS_DIR/.." && pwd)"
+ROOT_DIR="$(cd "$TOOLS_DIR/.." && pwd -P)"
 
-export QPI_SYSROOT="$(realpath -m "${QPI_SYSROOT:-$ROOT_DIR/prebuilds/debian-sysroot}")"
+_qpi_sysroot="$(realpath -m -- "${QPI_SYSROOT:-$ROOT_DIR/prebuilds/debian/sysroot}")" || { return 1 2>/dev/null || exit 1; }
+for _qpi_path in "$ROOT_DIR/tools/sysroot" "$ROOT_DIR/prebuilds/sysroot" "$ROOT_DIR/prebuilds/debian-sysroot"; do
+    _qpi_path="$(realpath -m -- "$_qpi_path")"
+    if [[ "$_qpi_sysroot" == "$_qpi_path" || "$_qpi_sysroot" == "$_qpi_path/"* ]]; then
+        echo "[ERROR] 旧 sysroot 入口已停用，请用 tools/migrate-sdk-layout.sh 检查并迁移到 prebuilds/debian/sysroot" >&2
+        return 1 2>/dev/null || exit 1
+    fi
+done
+for _qpi_path in "$ROOT_DIR" "$ROOT_DIR/prebuilds" "$ROOT_DIR/sources" "$ROOT_DIR/kernel" "$ROOT_DIR/tools" "$ROOT_DIR/toolchains" "$ROOT_DIR/build/m2-linux" \
+                 "$ROOT_DIR/prebuilds/linux" "$ROOT_DIR/prebuilds/debian/base_image" "$ROOT_DIR/prebuilds/debian/downloads" "$ROOT_DIR/prebuilds/debian/backups"; do
+    _qpi_path="$(realpath -m -- "$_qpi_path")"
+    if [[ "$_qpi_sysroot" == / || "$_qpi_sysroot" == "$_qpi_path" || "$_qpi_path" == "$_qpi_sysroot/"* ||
+                    ( "$_qpi_path" != "$ROOT_DIR" && "$_qpi_sysroot" == "$_qpi_path/"* &&
+                        ! ( "$_qpi_path" == "$(realpath -m -- "$ROOT_DIR/prebuilds")" && "$_qpi_sysroot" == "$(realpath -m -- "$ROOT_DIR/prebuilds/debian/sysroot")" ) ) ]]; then
+        echo "[ERROR] 拒绝使用仓库/原始资源/Linux 资源作为 Debian sysroot: $_qpi_sysroot" >&2
+        return 1 2>/dev/null || exit 1
+    fi
+done
+export QPI_SYSROOT="$_qpi_sysroot"
+unset _qpi_sysroot _qpi_path
 export SYSROOT="$QPI_SYSROOT"
 
 # --- M2 Debian 应用工具链自动检测 (与 build.sh 一致) ---

@@ -659,7 +659,7 @@ static int helene_set_params_s(struct dvb_frontend *fe)
 
 static int helene_set_params_t(struct dvb_frontend *fe)
 {
-	u8 data[MAX_WRITE_REGSIZE];
+	u8 data[MAX_WRITE_REGSIZE] = {0};
 	u32 frequency;
 	enum helene_tv_system_t tv_system;
 	struct dtv_frontend_properties *p = &fe->dtv_property_cache;

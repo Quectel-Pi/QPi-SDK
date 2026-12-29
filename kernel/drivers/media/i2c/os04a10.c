@@ -1979,8 +1979,10 @@ static long os04a10_compat_ioctl32(struct v4l2_subdev *sd,
 			return ret;
 		}
 
-		if (copy_from_user(hdr, up, sizeof(*hdr)))
+		if (copy_from_user(hdr, up, sizeof(*hdr))) {
+			kfree(hdr);
 			return -EFAULT;
+		}
 
 		ret = os04a10_ioctl(sd, cmd, hdr);
 		kfree(hdr);
@@ -1992,8 +1994,10 @@ static long os04a10_compat_ioctl32(struct v4l2_subdev *sd,
 			return ret;
 		}
 
-		if (copy_from_user(hdrae, up, sizeof(*hdrae)))
+		if (copy_from_user(hdrae, up, sizeof(*hdrae))) {
+			kfree(hdrae);
 			return -EFAULT;
+		}
 
 		ret = os04a10_ioctl(sd, cmd, hdrae);
 		kfree(hdrae);
@@ -2020,8 +2024,10 @@ static long os04a10_compat_ioctl32(struct v4l2_subdev *sd,
 		ret = os04a10_ioctl(sd, cmd, dcg);
 		if (!ret) {
 			ret = copy_to_user(up, dcg, sizeof(*dcg));
-			if (ret)
+			if (ret) {
+				kfree(dcg);
 				return -EFAULT;
+			}
 		}
 		kfree(dcg);
 		break;

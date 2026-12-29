@@ -4,7 +4,7 @@
   "icon": "🔌",
   "tag": "外设",
   "description": "打开指定串口设备，配置波特率，回显收到的数据。适合对接串口外设（GPS、传感器、MCU 等）。",
-  "expected": "用 USB-TTL 连接对应串口，发送字符会在板子日志中回显。",
+  "expected": "用匹配电平的 USB-TTL 连接已确认空闲的串口，发送的数据原样回到发送端。",
   "difficulty": 2,
   "peripherals": [
     "UART",
@@ -24,8 +24,8 @@
     "SERIAL_DEV": {
       "label": "串口设备",
       "type": "text",
-      "default": "/dev/ttyS3",
-      "hint": "在板子上执行 ls /dev/ttyS* 查看可用串口"
+      "default": "",
+      "hint": "留空时运行参数必须显式指定；M2 40Pin UART1 可核对 /dev/ttyS1，勿选蓝牙或控制台"
     },
     "BAUD": {
       "label": "波特率",

@@ -5,9 +5,8 @@
 `uboot-m2.img` 为上游 M2 构建的 Rockchip FIT 启动固件，供当前内核自动识屏 DTB 使用。
 它与 SDK 一起分发，不依赖开发者本机完整源码树；不是从网络动态下载的浮动版本。
 
-- 来源：`/home/q/work/linux/RK3576_Linux6.1_BL01_v1.2.0/u-boot/uboot.img`
+- 来源：RK3576 上游源码仓库中的 `u-boot/uboot.img`。
 - 导入时仓库提交：`b1eaf88c5b1c554fabce8e5daa4cbc8fc9faa6f3`
-- 导入时 u-boot 子树无已跟踪的未提交修改。
 - 构建标识：`U-Boot 2017.09 (Oct 26 2026 - 11:24:06 +0800)`。
 - FIT 板型：`rk3576-quectel-pi-m2`；`CONFIG_DEFAULT_DEVICE_TREE` 同名。
 - 文件 SHA-256：`014ee0f8adfa35297c12a0e9d684ed8de43bb8d49987a5e588ae00321b595e55`。
@@ -32,8 +31,10 @@
 `tools/build-kernel.sh` 按以下顺序选 U-Boot：
 
 1. 显式环境变量 `QPI_UBOOT_IMAGE`。
-2. 随 SDK 分发的 `tools/boot/uboot-m2.img`（校验配套 sha256 文件）。
-3. 底包 U-Boot（仅在没有配套文件时兜底，仍须通过兼容性检查）。
+2. 当前 `prebuilds/debian/base_image/uboot.img`，与同目录底包的 rootfs/package-file 配套。
+3. 随 SDK 分发的 `tools/boot/uboot-m2.img`（校验配套 sha256 文件），仅在当前底包未提供 U-Boot 时作为已验证回退。
+
+当前底包由维护者单独提供时，SDK 只记录本地 SHA-256，不据此声称供应商官方版本或哈希已认证。更新底包后应检查该 U-Boot 是否包含当前 DTS 所需的显示及启动期 overlay 支持。
 
 打包会在修改产物目录之前检查：M2 板型标识，以及自动识屏 DTB 所需的两个
 compatible 字符串。该检查是必要条件，不是签名认证或完整兼容性证明。

@@ -4,7 +4,7 @@
   "icon": "🌐",
   "tag": "网络",
   "category": "网络",
-  "description": "作为 TCP 客户端连接服务器并收发数据。可用于 M2 与云端/局域网服务器通信，对接物联网场景。",
+  "description": "明文 TCP 请求/响应示例，只连接明确配置的测试端点，不用于传输凭据。",
   "expected": "连接到指定服务器 IP:端口，发送消息并打印服务器响应。",
   "difficulty": 2,
   "peripherals": [
@@ -26,8 +26,8 @@
     "SERVER_IP": {
       "label": "服务器 IP",
       "type": "text",
-      "default": "192.168.1.100",
-      "hint": "局域网内电脑/服务器 IP; 公网地址亦可"
+      "default": "",
+      "hint": "测试服务器的 IPv4 地址；留空时运行参数必须显式指定地址和端口"
     },
     "SERVER_PORT": {
       "label": "服务器端口",

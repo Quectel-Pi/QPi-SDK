@@ -273,7 +273,7 @@ static long dw_hdcp_set_data(struct hl_device *hl_dev, void __user *arg)
 	if (!arg || !hl_dev->data)
 		return -EFAULT;
 
-	if (copy_from_user(&u.data, arg, sizeof(u.buf)))
+	if (copy_from_user(&u.data, arg, sizeof(u.data)))
 		return -EFAULT;
 
 	if (hl_dev->data_size < u.data.len)

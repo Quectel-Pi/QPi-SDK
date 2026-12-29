@@ -14,6 +14,7 @@ int ws_panel_i2c_read(u8 reg);
 int ws_panel_i2c_write(u8 reg, u8 val);
 int ws_panel_get_touch_address(void);
 bool ws_panel_has_handoff(void);
+bool ws_panel_is_3_5inch(void);
 int ws_panel_prepare_4_3(void);
 int ws_panel_unprepare_4_3(void);
 int ws_panel_detect_presence(void);
@@ -30,6 +31,11 @@ static inline bool ws_panel_has_handoff(void)
 static inline int ws_panel_get_touch_address(void)
 {
 	return -ENODEV;
+}
+
+static inline bool ws_panel_is_3_5inch(void)
+{
+	return false;
 }
 
 static inline int ws_panel_prepare_4_3(void)

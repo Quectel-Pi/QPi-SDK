@@ -238,6 +238,7 @@ static void panfrost_gpu_init_features(struct panfrost_device *pfdev)
 
 	pfdev->features.js_present = gpu_read(pfdev, GPU_JS_PRESENT);
 	num_js = hweight32(pfdev->features.js_present);
+	num_js = min_t(u32, num_js, ARRAY_SIZE(pfdev->features.js_features));
 	for (i = 0; i < num_js; i++)
 		pfdev->features.js_features[i] = gpu_read(pfdev, GPU_JS_FEATURES(i));
 

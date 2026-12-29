@@ -301,6 +301,7 @@ static int mxl692_memwrite(struct mxl692_dev *dev, u32 addr,
 			   u8 *buffer, u32 size)
 {
 	int status = 0, total_len = 0;
+	u32 copy_len;
 	u8 local_buf[MXL_EAGLE_MAX_I2C_PACKET_SIZE] = {}, *plocal_buf = NULL;
 
 	total_len = size;
@@ -317,7 +318,10 @@ static int mxl692_memwrite(struct mxl692_dev *dev, u32 addr,
 	*(u32 *)plocal_buf = addr;
 	plocal_buf += sizeof(u32);
 
-	memcpy(plocal_buf, buffer, total_len);
+	copy_len = min_t(u32, size, total_len);
+	memcpy(plocal_buf, buffer, copy_len);
+	if (copy_len < total_len)
+		memset(plocal_buf + copy_len, 0, total_len - copy_len);
 #ifdef __BIG_ENDIAN
 	convert_endian(sizeof(u32) + total_len, local_buf + 2);
 #endif
@@ -380,6 +384,7 @@ static int mxl692_opwrite(struct mxl692_dev *dev, u8 *buffer,
 			  u32 size)
 {
 	int status = 0, total_len = 0;
+	u32 copy_len;
 	u8 local_buf[MXL_EAGLE_MAX_I2C_PACKET_SIZE] = {}, *plocal_buf = NULL;
 	struct MXL_EAGLE_HOST_MSG_HEADER_T *tx_hdr = (struct MXL_EAGLE_HOST_MSG_HEADER_T *)buffer;
 
@@ -394,7 +399,10 @@ static int mxl692_opwrite(struct mxl692_dev *dev, u8 *buffer,
 	*plocal_buf++ = 0xFE;
 	*plocal_buf++ = (u8)total_len;
 
-	memcpy(plocal_buf, buffer, total_len);
+	copy_len = min_t(u32, size, total_len);
+	memcpy(plocal_buf, buffer, copy_len);
+	if (copy_len < total_len)
+		memset(plocal_buf + copy_len, 0, total_len - copy_len);
 	convert_endian(total_len, plocal_buf);
 
 	if (mxl692_i2c_write(dev, local_buf,

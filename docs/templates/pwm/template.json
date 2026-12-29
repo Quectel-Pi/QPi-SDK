@@ -1,10 +1,10 @@
 {
   "id": "pwm",
-  "name": "PWM 输出（风扇/背光）",
+  "name": "PWM 输出（板载 LED）",
   "icon": "🌀",
   "tag": "外设",
-  "description": "通过 sysfs 控制 PWM：设置频率与占空比，可用于 PWM 风扇调速、屏幕背光等。",
-  "expected": "PWM 波形输出，调节占空比后外设转速/亮度随之变化。",
+  "description": "通过 sysfs 测试空闲 PWM 通道；默认自动定位板载 LED 的 27330000.pwm，不用于风扇或背光。",
+  "expected": "板载 LED 最多亮 10 秒，然后关闭并释放本次导出的通道。已有占用则退出。",
   "difficulty": 2,
   "peripherals": [
     "PWM"
@@ -23,8 +23,8 @@
     "PWM_CHIP": {
       "label": "PWM 控制器编号",
       "type": "text",
-      "default": "0",
-      "hint": "板子上执行 ls /sys/class/pwm/ 查看可用控制器"
+      "default": "-1",
+      "hint": "-1 按设备身份查找板载 LED；指定其他编号前核对接线和占用。板载风扇控制器禁止使用此模板"
     },
     "PWM_CHANNEL": {
       "label": "PWM 通道号",
@@ -41,8 +41,8 @@
     "DUTY_PERCENT": {
       "label": "占空比 (%)",
       "type": "text",
-      "default": "50",
-      "hint": "1-99 之间的整数"
+      "default": "10",
+      "hint": "0-100 之间的整数，初测用小占空比"
     }
   }
 }

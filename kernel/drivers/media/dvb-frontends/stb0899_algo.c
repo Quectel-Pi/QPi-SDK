@@ -199,7 +199,7 @@ static enum stb0899_status stb0899_search_tmg(struct stb0899_state *state)
 
 	short int derot_step, derot_freq = 0, derot_limit, next_loop = 3;
 	int index = 0;
-	u8 cfr[2];
+	u8 cfr[2] = {0};
 
 	internal->status = NOTIMING;
 
@@ -377,7 +377,7 @@ static enum stb0899_status stb0899_check_data(struct stb0899_state *state)
 static enum stb0899_status stb0899_search_data(struct stb0899_state *state)
 {
 	short int derot_freq, derot_step, derot_limit, next_loop = 3;
-	u8 cfr[2];
+	u8 cfr[2] = {0};
 	u8 reg;
 	int index = 1;
 

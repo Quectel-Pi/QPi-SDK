@@ -870,11 +870,17 @@ static void fiq_debugger_cmd_tab(struct fiq_debugger_state *state)
 {
 	int i, j;
 	int count = 0;
+	size_t debug_len;
+
+	if (!state)
+		return;
+
+	debug_len = strnlen(state->debug_buf, DEBUG_MAX - 1);
 
 	for (i = 0; i < ARRAY_SIZE(cmd_buf); i++)
 		cmd_buf[i][15] = 1;
 
-	for (j = 1; j <= strlen(state->debug_buf); j++) {
+	for (j = 1; j <= debug_len; j++) {
 		count = 0;
 		for (i = 0; i < ARRAY_SIZE(cmd_buf); i++) {
 			if (cmd_buf[i][15] == 1) {
@@ -894,14 +900,14 @@ static void fiq_debugger_cmd_tab(struct fiq_debugger_state *state)
 				break;
 		}
 
-		for (j = 0; j < strlen(state->debug_buf); j++) {
+		for (j = 0; j < debug_len; j++) {
 			fiq_debugger_putc(state, 8);
 			fiq_debugger_putc(state, ' ');
 			fiq_debugger_putc(state, 8);
 		}
 		memset(state->debug_buf, 0, DEBUG_MAX);
-		strcpy(state->debug_buf, cmd_buf[i]);
-		state->debug_count = strlen(state->debug_buf);
+		strscpy(state->debug_buf, cmd_buf[i], DEBUG_MAX);
+		state->debug_count = strnlen(state->debug_buf, DEBUG_MAX - 1);
 		fiq_debugger_printf(&state->output, state->debug_buf);
 	}
 }

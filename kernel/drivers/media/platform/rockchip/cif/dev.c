@@ -274,6 +274,8 @@ static ssize_t rkcif_store_scale_ch0_blc(struct device *dev,
 				cha[1] = '\0';
 				ret = kstrtoint(cha, 0, &temp);
 				if (!ret) {
+					if (index >= ARRAY_SIZE(val))
+						break;
 					if (j)
 						val[index] *= 10;
 					val[index] += temp;
@@ -344,6 +346,8 @@ static ssize_t rkcif_store_scale_ch1_blc(struct device *dev,
 				cha[1] = '\0';
 				ret = kstrtoint(cha, 0, &temp);
 				if (!ret) {
+					if (index >= ARRAY_SIZE(val))
+						break;
 					if (j)
 						val[index] *= 10;
 					val[index] += temp;
@@ -555,7 +559,7 @@ static ssize_t rkcif_store_capture_fps(struct device *dev,
 		}
 
 		for (i = 0; i < index; i++) {
-			if ((val[i] - '0' != 0) && cif_dev->chip_id >= CHIP_RV1106_CIF) {
+			if (val[i] && cif_dev->chip_id >= CHIP_RV1106_CIF) {
 				stream = &cif_dev->stream[i];
 				fps.fps = val[i];
 				rkcif_set_fps(stream, &fps);
@@ -642,6 +646,8 @@ static ssize_t rkcif_store_scl_mode(struct device *dev,
 				cha[1] = '\0';
 				ret = kstrtoint(cha, 0, &temp);
 				if (!ret) {
+					if (index >= ARRAY_SIZE(val))
+						break;
 					if (j)
 						val[index] *= 10;
 					val[index] += temp;
@@ -707,6 +713,8 @@ static ssize_t rkcif_store_extraction_pattern(struct device *dev,
 				cha[1] = '\0';
 				ret = kstrtoint(cha, 0, &temp);
 				if (!ret) {
+					if (index >= ARRAY_SIZE(val))
+						break;
 					if (j)
 						val[index] *= 10;
 					val[index] += temp;
@@ -716,7 +724,7 @@ static ssize_t rkcif_store_extraction_pattern(struct device *dev,
 		}
 
 		for (i = 0; i < index; i++) {
-			if (val[i] - '0' < 4)
+			if (val[i] < 4)
 				cif_dev->scale_vdev[i].extrac_pattern = val[i];
 			else
 				dev_info(cif_dev->dev, "set extraction_pattern failed, out of range\n");

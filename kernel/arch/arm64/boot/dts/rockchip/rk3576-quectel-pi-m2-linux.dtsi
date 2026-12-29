@@ -118,6 +118,11 @@
 	/delete-property/ reset-gpios;
 };
 
+&sdio {
+	/* FCS960K SDIO IO is 1.8V; VBAT stays on the GPIO-controlled 3.3V rail. */
+	vqmmc-supply = <&vcc_1v8_s0>;
+};
+
 &wireless_wlan {
 	wifi_chip_type = "aic8800";
 	pinctrl-0 = <&wifi_host_wake_irq &wifi_vbat_gpio>;

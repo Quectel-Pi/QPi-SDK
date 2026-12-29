@@ -3840,19 +3840,26 @@ static __cold int io_register_iowq_aff(struct io_ring_ctx *ctx,
 	cpumask_var_t new_mask;
 	int ret;
 
+	if (!arg)
+		return -EINVAL;
+
 	if (!alloc_cpumask_var(&new_mask, GFP_KERNEL))
 		return -ENOMEM;
 
 	cpumask_clear(new_mask);
 	if (len > cpumask_size())
 		len = cpumask_size();
+	if (!len) {
+		free_cpumask_var(new_mask);
+		return -EINVAL;
+	}
 
 	if (in_compat_syscall()) {
 		ret = compat_get_bitmap(cpumask_bits(new_mask),
 					(const compat_ulong_t __user *)arg,
 					len * 8 /* CHAR_BIT */);
 	} else {
-		ret = copy_from_user(new_mask, arg, len);
+		ret = copy_from_user(cpumask_bits(new_mask), arg, len);
 	}
 
 	if (ret) {

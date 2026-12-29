@@ -292,7 +292,7 @@ static void
 stack_trace_call(unsigned long ip, unsigned long parent_ip,
 		 struct ftrace_ops *op, struct ftrace_regs *fregs)
 {
-	unsigned long stack;
+	unsigned long stack = 0;
 
 	preempt_disable_notrace();
 

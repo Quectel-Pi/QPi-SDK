@@ -212,8 +212,10 @@ static int rockchip_dp_aux_client_parse(struct rockchip_dp_aux_client *aux_clien
 
 		snprintf(name, sizeof(name), "mst-dp%d", i);
 		node = of_get_child_by_name(of_node, name);
-		if (!node)
-			return -EINVAL;
+		if (!node) {
+			rc = -EINVAL;
+			goto fail;
+		}
 
 		edid = kzalloc(sizeof(*edid), GFP_KERNEL);
 		if (!edid) {

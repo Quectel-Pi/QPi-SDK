@@ -428,16 +428,30 @@ static inline int rwnx_fw_panic_ind(struct rwnx_hw *rwnx_hw,
                                                 struct ipc_e2a_msg *msg)
 {
     struct fw_panic_info_ind *ind = (struct fw_panic_info_ind *)msg->param;
+    const size_t ver_len = sizeof(((struct fw_panic_info_ind *)0)->info);
+    const size_t fault_off = 36;
+    const size_t fault_sz = sizeof(struct fault_ctxt);
+    const size_t msp_sz = sizeof(uint32_t) * 64;
+    const size_t regs_sz = sizeof(uint32_t) * 12;
+    size_t payload_len;
     uint8_t version[36];
     struct fault_ctxt fault;
     uint32_t msp[64];
     uint32_t regs[12];
     uint8_t i;
+
+    payload_len = min_t(size_t, ind->len, ver_len);
+    if (payload_len < fault_off + fault_sz + msp_sz + regs_sz) {
+        printk("fw_panic: invalid len=%d (need >=%zu)\n", ind->len,
+               fault_off + fault_sz + msp_sz + regs_sz);
+        return -EINVAL;
+    }
+
     memcpy(version, ind->info, 36);
     version[35] = '\0';
-    memcpy(&fault, &ind->info[36], sizeof(struct fault_ctxt));
-    memcpy(msp, &ind->info[36+sizeof(struct fault_ctxt)], 64*4);
-    memcpy(regs, &ind->info[36+sizeof(struct fault_ctxt)+64*4], 12*4);
+    memcpy(&fault, &ind->info[fault_off], fault_sz);
+    memcpy(msp, &ind->info[fault_off + fault_sz], msp_sz);
+    memcpy(regs, &ind->info[fault_off + fault_sz + msp_sz], regs_sz);
 
     printk("fw_panic: len=%d\n", ind->len);
     printk("firmware: %s\n", version);
@@ -1692,4 +1706,3 @@ void rwnx_rx_handle_print(struct rwnx_hw *rwnx_hw, u8 *msg, u32 len)
 	spin_unlock_bh(&rwnx_hw->debugfs.fw_log.lock);
 #endif
 }
-

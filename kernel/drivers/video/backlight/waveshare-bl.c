@@ -42,6 +42,7 @@ struct ws_panel {
 	bool auto_detect;
 	bool handoff;
 	bool prepared_4_3;
+	bool is_3_5;
 	u8 touch_address;
 	struct regulator *power;
 	struct mutex lock; /* Serialize 4.3-inch LCD power and backlight writes. */
@@ -75,6 +76,19 @@ static bool ws_panel_touch_present(struct ws_panel *panel, u8 addr)
 	return !id[3] || (id[3] >= '0' && id[3] <= '9');
 }
 
+static bool ws_panel_mcu_present(struct ws_panel *panel)
+{
+	int retry;
+
+	/* The 4.3-inch MCU may answer later than its touch controller. */
+	for (retry = 0; retry < 5; retry++) {
+		if (i2c_smbus_read_byte_data(panel->i2c, WS_PANEL_DETECT_REG) >= 0)
+			return true;
+		msleep(100);
+	}
+	return false;
+}
+
 static int ws_panel_detect_touch(struct ws_panel *panel)
 {
 	bool ws8, ws43;
@@ -88,12 +102,25 @@ static int ws_panel_detect_touch(struct ws_panel *panel)
 		if (ws8 || ws43) {
 			panel->touch_address = ws8 ? WS_TOUCH_8INCH : WS_TOUCH_4_3INCH;
 			panel->present = true;
+			panel->is_3_5 = ws43 && !ws_panel_mcu_present(panel);
+			dev_info(panel->dev, "detected %s (touch 0x%02x)\n",
+				 ws8 ? "8-inch C" : panel->is_3_5 ?
+				 "3.5-inch H without MCU at 0x45" : "4.3-inch A",
+				 panel->touch_address);
 			return 0;
 		}
 		msleep(100);
 	}
 	return -ENODEV;
 }
+
+bool ws_panel_is_3_5inch(void)
+{
+	struct ws_panel *panel = ws_panel_get_instance();
+
+	return panel && panel->is_3_5;
+}
+EXPORT_SYMBOL_GPL(ws_panel_is_3_5inch);
 
 int ws_panel_get_touch_address(void)
 {
@@ -282,6 +309,10 @@ int ws_panel_set_backlight(unsigned int value)
 
 	if (!panel || !panel->present)
 		return -ENODEV;
+
+	/* 3.5-inch H: backlight is on by hardware default, nothing to control. */
+	if (panel->is_3_5)
+		return 0;
 
 	if (panel->touch_address == WS_TOUCH_4_3INCH) {
 		mutex_lock(&panel->lock);
@@ -766,11 +797,13 @@ static int ws_panel_probe(struct i2c_client *i2c,
 		ret = ws_panel_detect_touch(panel);
 		if (ret)
 			dev_warn(dev, "no unique touch address (%d), DSI disconnected\n", ret);
-		panel->handoff = ws_panel_boot_handoff(panel);
+		/* The kernel re-initializes the 3.5-inch instead of taking the U-Boot handoff. */
+		panel->handoff = !panel->is_3_5 && ws_panel_boot_handoff(panel);
 		panel->prepared_4_3 = panel->handoff &&
 			panel->touch_address == WS_TOUCH_4_3INCH;
 		/* Never send a panel-specific MCU command before identification. */
-		if (panel->touch_address == WS_TOUCH_4_3INCH && !panel->handoff) {
+		if (panel->touch_address == WS_TOUCH_4_3INCH && !panel->handoff &&
+		    !panel->is_3_5) {
 			ret = i2c_smbus_write_byte_data(i2c, 0x94, 0x03);
 			if (!ret)
 				ret = i2c_smbus_write_byte_data(i2c, 0x95, 0);

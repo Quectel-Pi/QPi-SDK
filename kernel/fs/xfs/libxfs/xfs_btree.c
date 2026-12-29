@@ -2954,8 +2954,10 @@ xfs_btree_split(
 	args.stat = stat;
 	args.done = &done;
 	args.kswapd = current_is_kswapd();
+	args.result = 0;
 	INIT_WORK_ONSTACK(&args.work, xfs_btree_split_worker);
-	queue_work(xfs_alloc_wq, &args.work);
+	if (!queue_work(xfs_alloc_wq, &args.work))
+		return __xfs_btree_split(cur, level, ptrp, key, curp, stat);
 	wait_for_completion(&done);
 	destroy_work_on_stack(&args.work);
 	return args.result;

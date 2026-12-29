@@ -10,10 +10,10 @@
 # 本脚本按 parameter.txt 的 mtdparts 分区顺序生成清单，规则与官方一致:
 #   - persist / nvdata / nvdata1 / nvdata2  是保留区，不写行（不打进 update.img）
 #   - backup / ota_bak                     写 RESERVED
-#   - 其余分区: <name>.img 存在则写文件行, 不存在写 RESERVED 并告警
+#   - 其余分区: <name>.img 非空则写文件行, 不存在或为空写 RESERVED 并返回 2
 #
 # 用法:
-#   ./tools/gen-package-file.sh                 # 生成到 prebuilds/base_image/
+#   ./tools/gen-package-file.sh                 # 生成到 prebuilds/debian/base_image/
 #   ./tools/gen-package-file.sh --force         # 已存在也重新生成
 #   ./tools/gen-package-file.sh --dir <目录>    # 指定固件目录(含 parameter.txt)
 #   ./tools/gen-package-file.sh --print         # 只打印内容, 不写文件
@@ -28,7 +28,7 @@ set -euo pipefail
 TOOLS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$TOOLS_DIR/.." && pwd)"
 
-DIR="$ROOT_DIR/prebuilds/base_image"
+DIR="$ROOT_DIR/prebuilds/debian/base_image"
 FORCE=0
 PRINT_ONLY=0
 
@@ -53,8 +53,8 @@ DEFAULT_PARTS="persist nvdata1 nvdata2 uboot misc boot recovery backup rootfs ot
 parts=""
 if [ -f "$PARAM" ]; then
     parts="$(grep -m1 '^CMDLINE:' "$PARAM" 2>/dev/null \
-             | grep -oE '\([A-Za-z0-9_]+\)' \
-             | tr -d '()' | tr '\n' ' ' || true)"
+             | grep -oE '\([A-Za-z0-9_]+(:[A-Za-z0-9_]+)?\)' \
+             | tr -d '()' | sed 's/:.*//' | tr '\n' ' ' || true)"
 fi
 if [ -z "${parts// /}" ]; then
     echo "[WARN] 未能从 $PARAM 解析分区, 使用内置默认顺序" >&2
@@ -85,6 +85,9 @@ is_reserved() {
 }
 
 missing=""
+for f in parameter.txt MiniLoaderAll.bin; do
+    [ -s "$DIR/$f" ] || missing="$missing $f"
+done
 for p in $parts; do
     is_skipped "$p" && continue
     if is_reserved "$p"; then
@@ -92,7 +95,7 @@ for p in $parts; do
 $p	RESERVED"
         continue
     fi
-    if [ -f "$DIR/$p.img" ]; then
+    if [ -s "$DIR/$p.img" ]; then
         content="$content
 $p	$p.img"
     else
@@ -102,16 +105,23 @@ $p	RESERVED"
     fi
 done
 
+# --print 和落盘共享状态校验；明确保留/跳过的分区不计入缺失。
+status=0
+if [ -n "$missing" ]; then
+    echo "[WARN] 必需文件或非保留分区镜像缺失/为空:$missing" >&2
+    status=2
+fi
+
 if [ "$PRINT_ONLY" -eq 1 ]; then
     printf '%s\n' "$content"
-    exit 0
+    exit "$status"
 fi
 
 # --- 写入（幂等） ---
 if [ -f "$OUT" ] && [ "$FORCE" -eq 0 ]; then
     if [ "$(cat "$OUT")" = "$content" ]; then
         echo "[OK] $OUT 已存在且内容一致, 跳过"
-        exit 0
+        exit "$status"
     fi
     echo "[INFO] $OUT 已存在但与参数表不一致, 更新内容"
 fi
@@ -120,9 +130,4 @@ printf '%s\n' "$content" > "$OUT"
 echo "[OK] 已生成 $OUT"
 echo "     ($(grep -cve '^\s*$' "$OUT") 行, 依据 $( [ -f "$PARAM" ] && echo "$PARAM" || echo "内置默认" ))"
 
-if [ -n "$missing" ]; then
-    echo "[WARN] 以下分区缺少镜像文件, 已写 RESERVED:$missing" >&2
-    echo "[WARN] 完整打包请补齐:$(for p in $missing; do printf ' %s.img' "$p"; done)" >&2
-    exit 2
-fi
-exit 0
+exit "$status"

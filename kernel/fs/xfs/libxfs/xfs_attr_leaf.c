@@ -2178,6 +2178,8 @@ xfs_attr3_leaf_remove(
 
 	leaf = bp->b_addr;
 	xfs_attr3_leaf_hdr_from_disk(args->geo, &ichdr, leaf);
+	if (args->index < 0 || args->index >= ichdr.count)
+		return -EFSCORRUPTED;
 
 	ASSERT(ichdr.count > 0 && ichdr.count < args->geo->blksize / 8);
 	ASSERT(args->index >= 0 && args->index < ichdr.count);

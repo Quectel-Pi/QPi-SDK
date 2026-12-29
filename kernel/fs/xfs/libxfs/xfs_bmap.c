@@ -4037,6 +4037,11 @@ xfs_bmap_alloc_userdata(
 	int			whichfork = xfs_bmapi_whichfork(bma->flags);
 	int			error;
 
+	if (whichfork != XFS_DATA_FORK &&
+	    whichfork != XFS_COW_FORK &&
+	    whichfork != XFS_ATTR_FORK)
+		return -EFSCORRUPTED;
+
 	/*
 	 * Set the data type being allocated. For the data fork, the first data
 	 * in the file is treated differently to all other allocations. For the

@@ -2,10 +2,28 @@
 set -euo pipefail
 
 WRAPPER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "$WRAPPER_DIR/../../.." && pwd)"
-SYSROOT="${QPI_SYSROOT:-$ROOT_DIR/prebuilds/debian-sysroot}"
+ROOT_DIR="$(cd "$WRAPPER_DIR/../../.." && pwd -P)"
+SYSROOT="$(realpath -m -- "${QPI_SYSROOT:-$ROOT_DIR/prebuilds/debian/sysroot}")"
 TOOL_NAME="${QPI_ROOTFS_TOOL_NAME:-$(basename "$0")}" 
 
+for path in "$ROOT_DIR/tools/sysroot" "$ROOT_DIR/prebuilds/sysroot" "$ROOT_DIR/prebuilds/debian-sysroot"; do
+    path="$(realpath -m -- "$path")"
+    if [[ "$SYSROOT" == "$path" || "$SYSROOT" == "$path/"* ]]; then
+        echo "[ERROR] 旧 sysroot 入口已停用，请用 tools/migrate-sdk-layout.sh 检查并迁移到 prebuilds/debian/sysroot" >&2
+        exit 1
+    fi
+done
+for path in "$ROOT_DIR" "$ROOT_DIR/prebuilds" "$ROOT_DIR/sources" "$ROOT_DIR/kernel" "$ROOT_DIR/tools" "$ROOT_DIR/toolchains" "$ROOT_DIR/build/m2-linux" \
+            "$ROOT_DIR/prebuilds/linux" "$ROOT_DIR/prebuilds/debian/base_image" "$ROOT_DIR/prebuilds/debian/downloads" "$ROOT_DIR/prebuilds/debian/backups"; do
+    path="$(realpath -m -- "$path")"
+    if [[ "$SYSROOT" == / || "$SYSROOT" == "$path" || "$path" == "$SYSROOT/"* ||
+                    ( "$path" != "$ROOT_DIR" && "$SYSROOT" == "$path/"* &&
+                        ! ( "$path" == "$(realpath -m -- "$ROOT_DIR/prebuilds")" && "$SYSROOT" == "$(realpath -m -- "$ROOT_DIR/prebuilds/debian/sysroot")" ) ) ]]; then
+        echo "[ERROR] 拒绝使用仓库/原始资源/Linux 资源作为 Debian sysroot: $SYSROOT" >&2
+        exit 1
+    fi
+done
+export QPI_SYSROOT="$SYSROOT"
 if [ ! -d "$SYSROOT" ]; then
     echo "[$TOOL_NAME] sysroot not found: $SYSROOT" >&2
     exit 127

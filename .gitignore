@@ -2,8 +2,13 @@
 __pycache__/
 *.pyc
 /.venv/
+/.vscode/settings.json
 
 # 本地资源及演示项目不随 SDK 提交
+/local-upstream/
+/imx477.png
+/projects/camer_demo/
+/projects/my_gpio/
 /prebuilds/*
 !/prebuilds/README.md
 /demo/
@@ -42,6 +47,8 @@ kernel/.*.cmd
 kernel/.tmp_*
 kernel/.built-in*
 kernel/out/
+/kernel/scripts/kconfig/mconf
+/kernel/scripts/kconfig/mconf-cfg
 
 # 示例编译产物
 docs/examples/**/hello

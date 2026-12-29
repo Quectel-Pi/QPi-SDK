@@ -1269,9 +1269,13 @@ rockchip_system_monitor_early_regulator_init(struct monitor_dev_info *info)
 		return;
 
 	for (i = 0; i < opp_info->regulator_count; i++) {
-		if (!info->early_min_volt[i] || i >= 2)
+		if (i >= 2 || !info->early_min_volt[i])
+			continue;
+		if (!opp_info->regulators[i] || !opp_info->regulators[i]->rdev)
 			continue;
 		rdev = opp_info->regulators[i]->rdev;
+		if (!rdev->constraints)
+			continue;
 		reg = regulator_get(NULL, get_rdev_name(rdev));
 		if (!IS_ERR_OR_NULL(reg)) {
 			info->early_reg[i] = reg;
@@ -1294,15 +1298,18 @@ rockchip_system_monitor_early_regulator_uninit(struct monitor_dev_info *info)
 		return;
 
 	for (i = 0; i < opp_info->regulator_count; i++) {
-		if (!info->early_reg[i] || i >= 2)
+		if (i >= 2 || !info->early_reg[i])
 			continue;
 		rdev = info->early_reg[i]->rdev;
+		if (!rdev || !rdev->constraints)
+			goto put_reg;
 		min_uV = rdev->constraints->min_uV;
 		max_uV = rdev->constraints->max_uV;
 		ret = regulator_set_voltage(info->early_reg[i], min_uV, max_uV);
 		if (ret)
 			dev_err(&rdev->dev,
 				"%s: failed to set volt\n", __func__);
+put_reg:
 		regulator_put(info->early_reg[i]);
 		info->early_reg[i] = NULL;
 	}

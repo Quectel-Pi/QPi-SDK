@@ -259,6 +259,9 @@ struct event_file_link {
 
 static inline unsigned int trace_probe_load_flag(struct trace_probe *tp)
 {
+	if (WARN_ON_ONCE(!tp || !tp->event))
+		return 0;
+
 	return smp_load_acquire(&tp->event->flags);
 }
 
@@ -271,6 +274,9 @@ static inline bool trace_probe_test_flag(struct trace_probe *tp,
 static inline void trace_probe_set_flag(struct trace_probe *tp,
 					unsigned int flag)
 {
+	if (WARN_ON_ONCE(!tp || !tp->event))
+		return;
+
 	smp_store_release(&tp->event->flags, tp->event->flags | flag);
 }
 

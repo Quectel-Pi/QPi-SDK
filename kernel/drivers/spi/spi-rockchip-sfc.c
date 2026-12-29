@@ -408,6 +408,13 @@ static int rockchip_sfc_xfer_setup(struct rockchip_sfc *sfc,
 	u8 cs = mem->spi->chip_select;
 	u32 voltage;
 
+	if (cs >= SFC_MAX_CHIPSELECT_NUM)
+		return -EINVAL;
+	if (!op->cmd.buswidth ||
+	    (op->addr.nbytes && !op->addr.buswidth) ||
+	    (len && !op->data.buswidth))
+		return -EINVAL;
+
 	/* set CMD */
 	if (op->cmd.nbytes == 2) {
 		cmd_ext = op->cmd.opcode;

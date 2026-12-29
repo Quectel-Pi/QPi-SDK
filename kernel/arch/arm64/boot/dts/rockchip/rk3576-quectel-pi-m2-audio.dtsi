@@ -8,7 +8,6 @@
 		status = "okay";
 		compatible = "rockchip,multicodecs-card";
 		rockchip,card-name = "rockchip-es8389";
-		rockchip,mic-source-switch;
 
 		hp-det-gpio = <&gpio2 RK_PD6 GPIO_ACTIVE_HIGH>;
 		io-channels = <&saradc 3>;
@@ -23,11 +22,24 @@
 		rockchip,mclk-fs = <256>;
 		rockchip,cpu = <&sai1>;
 		rockchip,codec = <&es8389>;
+		/*
+		 * 原来只有 speaker/headphone 路由，没有 mic 路由，导致
+		 * rockchip_multicodecs 里的 "Main Mic" / "Headset Mic" 两个
+		 * DAPM widget 悬空，对应的混音开关是空操作，切了也没反应。
+		 *
+		 * 注意书写方向（sink, source）：codec 里 PGAL <- INPUT1、PGAR <- INPUT2，
+		 * 所以必须写成 "INPUT1", "Main Mic"，让板级 mic 作为 INPUT1 的源。
+		 *
+		 * M2 实测：板载麦在 MIC2 上，PGAL 选 "Line 2P"（MIC2P 单端）才能拾到声音，
+		 * 所以板载麦接 INPUT1；3.5mm 插孔（空置）接 INPUT2。
+		 */
 		rockchip,audio-routing =
 			"Headphone", "HPOL",
 			"Headphone", "HPOR",
 			"Speaker", "HPOL",
-			"Speaker", "HPOR";
+			"Speaker", "HPOR",
+			"INPUT1", "Main Mic",
+			"INPUT2", "Headset Mic";
 		pinctrl-names = "default";
 		pinctrl-0 = <&hp_det &speak_pa_en_active>;
 		play-pause-key {

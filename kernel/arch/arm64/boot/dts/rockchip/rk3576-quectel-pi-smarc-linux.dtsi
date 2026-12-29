@@ -73,7 +73,12 @@
 &usbdp_phy { status = "okay"; };
 &usbdp_phy_u3 { status = "okay"; };
 
-/* USB0: OTG + USB3, AW35616动态控制GPIO0_B1 */
+/*
+ * USB0: OTG + USB3, AW35616 dynamically controls USB0_2.0_SEL.
+ * SH603ZA V1.1 (old module): USB0_2.0_SEL = GPIO0_B1_Z (pin235)
+ * SH603ZA V1.2 (new module): USB0_2.0_SEL = GPIO3_C5_d (pin235)
+ * Board is built with V1.2 modules, so use GPIO3_C5.
+ */
 &usb_drd0_dwc3 {
 	dr_mode = "otg";
 	maximum-speed = "super-speed";
@@ -82,7 +87,7 @@
 };
 
 &usbc0 {
-	usb0-sel-gpios = <&gpio0 RK_PB1 GPIO_ACTIVE_HIGH>;
+	usb0-sel-gpios = <&gpio3 RK_PC5 GPIO_ACTIVE_HIGH>;
 };
 
 /* ========== SMARC-specific MUX nodes ========== */
@@ -255,12 +260,6 @@
 	status = "okay";
 };
 
-/* ========== SMARC DSI (HW default disabled) ========== */
-
-&dsi {
-	status = "disabled";
-};
-
 /* ========== SMARC USB ========== */
 
 &usbc1 {
@@ -282,36 +281,6 @@
 	clock-names = "hdmi0_phy_pll";
 	memory-region = <&drm_logo>, <&drm_cubic_lut>;
 	memory-region-names = "drm-logo", "drm-cubic-lut";
-};
-
-&route_dsi {
-	status = "okay";
-	logo,uboot = "quectel_720p.bmp";
-	logo,kernel = "quectel_720p_kernel.bmp";
-};
-
-&dsi_in_vp0 {
-	status = "disabled";
-};
-
-&dsi_in_vp1 {
-	status = "okay";
-};
-
-&dsi_in_vp2 {
-	status = "disabled";
-};
-
-&dsi_in_vopl {
-	status = "disabled";
-};
-
-&mipidcphy0 {
-	status = "okay";
-};
-
-&dsi {
-	status = "okay";
 };
 
 &uart2 {

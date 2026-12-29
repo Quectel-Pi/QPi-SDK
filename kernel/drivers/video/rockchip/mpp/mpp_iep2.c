@@ -260,6 +260,9 @@ static int iep2_process_reg_fd(struct mpp_session *session,
 
 	u32 *paddr = &task->params.src[0].y;
 
+	if (addr_num > ARRAY_SIZE(iep2_addr_rnum))
+		return -EINVAL;
+
 	for (i = 0; i < addr_num; ++i) {
 		int usr_fd;
 		u32 offset;
@@ -1163,4 +1166,3 @@ struct platform_driver rockchip_iep2_driver = {
 	},
 };
 EXPORT_SYMBOL(rockchip_iep2_driver);
-

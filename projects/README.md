@@ -9,4 +9,4 @@
 - M2-Linux 构建使用 buildm2linuxapp，不复用 Debian 缓存。
 - 已整理参考实例放 docs/examples，带占位符模板放 docs/templates。
 
-详见 [目录规范](../docs/directory-layout.md) 和 [应用开发技能](../skills/app-build/SKILL.md)。
+详见 [目录规范](../docs/directory-layout.md) 和 [应用开发技能](../skills/10-build-deploy/app-build/SKILL.md)。

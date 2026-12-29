@@ -4040,11 +4040,14 @@ int xhci_disable_slot(struct xhci_hcd *xhci, u32 slot_id)
 	u32 state;
 	int ret;
 
+	/* The caller may free the virtual device even if command allocation
+	 * fails. Remove its debugfs objects before that failure can occur.
+	 */
+	xhci_debugfs_remove_slot(xhci, slot_id);
+
 	command = xhci_alloc_command(xhci, true, GFP_KERNEL);
 	if (!command)
 		return -ENOMEM;
-
-	xhci_debugfs_remove_slot(xhci, slot_id);
 
 	spin_lock_irqsave(&xhci->lock, flags);
 	/* Don't disable the slot if the host controller is dead. */
@@ -4183,8 +4186,11 @@ int xhci_alloc_dev(struct usb_hcd *hcd, struct usb_device *udev)
 	return 1;
 
 disable_slot:
-	xhci_disable_slot(xhci, udev->slot_id);
-	xhci_free_virt_device(xhci, udev->slot_id);
+	/* udev->slot_id is only assigned after virtual-device allocation
+	 * succeeds. On this path it does not identify the slot just enabled.
+	 */
+	xhci_disable_slot(xhci, slot_id);
+	xhci_free_virt_device(xhci, slot_id);
 
 	return 0;
 }

@@ -215,12 +215,17 @@ EXPORT_SYMBOL_GPL(sm3_update);
 void sm3_final(struct sm3_state *sctx, u8 *out)
 {
 	const int bit_offset = SM3_BLOCK_SIZE - sizeof(u64);
-	__be64 *bits = (__be64 *)(sctx->buffer + bit_offset);
+	__be64 *bits;
 	__be32 *digest = (__be32 *)out;
-	unsigned int partial = sctx->count % SM3_BLOCK_SIZE;
+	unsigned int partial;
 	u32 W[16];
 	int i;
 
+	if (WARN_ON_ONCE(!sctx || !out))
+		return;
+
+	bits = (__be64 *)(sctx->buffer + bit_offset);
+	partial = sctx->count % SM3_BLOCK_SIZE;
 	sctx->buffer[partial++] = 0x80;
 	if (partial > bit_offset) {
 		memset(sctx->buffer + partial, 0, SM3_BLOCK_SIZE - partial);

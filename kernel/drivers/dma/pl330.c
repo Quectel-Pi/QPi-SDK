@@ -2799,6 +2799,9 @@ static int add_desc(struct list_head *pool, spinlock_t *lock,
 	unsigned long flags;
 	int i;
 
+	if (count <= 0)
+		return 0;
+
 	desc = kcalloc(count, sizeof(*desc), flg);
 	if (!desc)
 		return 0;

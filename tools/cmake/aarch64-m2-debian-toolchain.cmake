@@ -3,11 +3,42 @@ set(CMAKE_SYSTEM_PROCESSOR aarch64)
 
 get_filename_component(TOOLS_DIR "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 get_filename_component(ROOT_DIR "${TOOLS_DIR}/.." ABSOLUTE)
-if(DEFINED ENV{QPI_SYSROOT} AND NOT "$ENV{QPI_SYSROOT}" STREQUAL "")
-    get_filename_component(SYSROOT "$ENV{QPI_SYSROOT}" ABSOLUTE)
+if(DEFINED CMAKE_SYSROOT AND NOT "${CMAKE_SYSROOT}" STREQUAL "")
+    set(SYSROOT "${CMAKE_SYSROOT}")
+elseif(DEFINED SYSROOT AND NOT "${SYSROOT}" STREQUAL "")
+    set(SYSROOT "${SYSROOT}")
+elseif(DEFINED ENV{QPI_SYSROOT} AND NOT "$ENV{QPI_SYSROOT}" STREQUAL "")
+    set(SYSROOT "$ENV{QPI_SYSROOT}")
 else()
-    set(SYSROOT "${ROOT_DIR}/prebuilds/debian-sysroot")
+    set(SYSROOT "${ROOT_DIR}/prebuilds/debian/sysroot")
 endif()
+# 与 Bash 入口一致，解析软链接、..、尾斜杠，包括尚不存在的工作目录。
+execute_process(COMMAND realpath -m -- "${ROOT_DIR}" OUTPUT_VARIABLE ROOT_DIR
+    OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND realpath -m -- "${SYSROOT}" OUTPUT_VARIABLE SYSROOT
+    OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND realpath -m -- "${ROOT_DIR}/prebuilds/debian/sysroot"
+    OUTPUT_VARIABLE DEFAULT_SYSROOT OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND realpath -m -- "${ROOT_DIR}/prebuilds"
+    OUTPUT_VARIABLE PREBUILDS_PATH OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+foreach(path IN ITEMS "${ROOT_DIR}/tools/sysroot" "${ROOT_DIR}/prebuilds/sysroot" "${ROOT_DIR}/prebuilds/debian-sysroot")
+    execute_process(COMMAND realpath -m -- "${path}" OUTPUT_VARIABLE path
+        OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+    string(FIND "${SYSROOT}/" "${path}/" inside)
+    if(inside EQUAL 0)
+        message(FATAL_ERROR "旧 sysroot 入口已停用，请用 tools/migrate-sdk-layout.sh 检查并迁移到 prebuilds/debian/sysroot")
+    endif()
+endforeach()
+foreach(path IN ITEMS "${ROOT_DIR}" "${ROOT_DIR}/prebuilds" "${ROOT_DIR}/sources" "${ROOT_DIR}/kernel" "${ROOT_DIR}/tools" "${ROOT_DIR}/toolchains" "${ROOT_DIR}/build/m2-linux"
+    "${ROOT_DIR}/prebuilds/linux" "${ROOT_DIR}/prebuilds/debian/base_image" "${ROOT_DIR}/prebuilds/debian/downloads" "${ROOT_DIR}/prebuilds/debian/backups")
+    execute_process(COMMAND realpath -m -- "${path}" OUTPUT_VARIABLE path
+        OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+    string(FIND "${path}/" "${SYSROOT}/" ancestor)
+    string(FIND "${SYSROOT}/" "${path}/" inside)
+    if(SYSROOT STREQUAL "/" OR ancestor EQUAL 0 OR (inside EQUAL 0 AND NOT path STREQUAL ROOT_DIR AND NOT (path STREQUAL PREBUILDS_PATH AND SYSROOT STREQUAL DEFAULT_SYSROOT)))
+        message(FATAL_ERROR "拒绝使用仓库/原始资源/Linux 资源作为 Debian sysroot: ${SYSROOT}")
+    endif()
+endforeach()
 # Compiler wrappers and try_compile subprocesses must use the same sysroot.
 set(ENV{QPI_SYSROOT} "${SYSROOT}")
 

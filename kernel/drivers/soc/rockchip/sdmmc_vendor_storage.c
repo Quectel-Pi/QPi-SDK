@@ -377,7 +377,7 @@ static long vendor_storage_ioctl(struct file *file, unsigned int cmd,
 		if (v_req->tag == VENDOR_REQ_TAG) {
 			size = emmc_vendor_read(v_req->id, v_req->data,
 						v_req->len);
-			if (size != -1) {
+			if (size >= 0 && size <= 4096 - 8) {
 				v_req->len = size;
 				ret = 0;
 				if (copy_to_user((void __user *)arg,
@@ -393,7 +393,8 @@ static long vendor_storage_ioctl(struct file *file, unsigned int cmd,
 			ret = -EFAULT;
 			break;
 		}
-		if (v_req->tag == VENDOR_REQ_TAG && (v_req->len < 4096 - 8)) {
+		if (v_req->tag == VENDOR_REQ_TAG &&
+		    (v_req->len <= 4096 - 8)) {
 			if (copy_from_user(page_buf, (void __user *)arg,
 					   v_req->len + 8)) {
 				ret = -EFAULT;

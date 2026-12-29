@@ -2226,8 +2226,12 @@ s16 halrf_get_power(void *rf_void,
 		band = PW_LMT_BAND_5G;
 
 	tx_num = rf_path;
+	if (tx_num >= MAX_HALRF_PATH)
+		return 0;
 
 	rate_tmp = halrf_get_dcm_offset_pwr_by_rate(rf, rate, dcm, offset);
+	if (band >= PW_LMT_MAX_BAND || rate_tmp >= HALRF_DATA_RATE_MAX)
+		return 0;
 
 	pwr_by_rate = (s16)pwr->tx_pwr_by_rate[band][rate_tmp];
 
@@ -2354,9 +2358,13 @@ s16 halrf_get_power_by_rate_and_limit_ru_smaller(void *rf_void,
 		pwr_by_rate, band, rate_tmp);
 
 	limit_rate = halrf_hw_rate_to_limit_rate_tx_num(rf, rate);
+	if (limit_rate >= PW_LMT_MAX_RS_NUM)
+		return pwr_by_rate;
 
 	if (band == BAND_ON_24G) {
 		limit_ch = halrf_get_ch_idx_to_limit_array(rf, channel);
+		if (bandwidth >= PW_LMT_RU_BW_NULL || limit_ch >= PW_LMT_MAX_CHANNEL_NUMBER_2G)
+			return pwr_by_rate;
 
 		if (tpu->ext_pwr_lmt_en == true)
 			reg = PW_LMT_REGU_EXT_PWR;
@@ -2369,6 +2377,8 @@ s16 halrf_get_power_by_rate_and_limit_ru_smaller(void *rf_void,
 			pwr_limit_ru, reg, bandwidth, limit_rate, limit_ch, tx_num);
 	} else if (band == BAND_ON_5G) {
 		limit_ch = halrf_get_ch_idx_to_limit_array(rf, channel);
+		if (bandwidth >= PW_LMT_RU_BW_NULL || limit_ch >= PW_LMT_MAX_CHANNEL_NUMBER_5G)
+			return pwr_by_rate;
 
 		if (tpu->ext_pwr_lmt_en == true)
 			reg = PW_LMT_REGU_EXT_PWR;
@@ -2381,6 +2391,8 @@ s16 halrf_get_power_by_rate_and_limit_ru_smaller(void *rf_void,
 			pwr_limit_ru, reg, bandwidth, limit_rate, limit_ch, tx_num);
 	} else {
 		limit_ch = halrf_get_ch_idx_to_6g_limit_array(rf, channel);
+		if (bandwidth >= PW_LMT_RU_BW_NULL || limit_ch >= PW_LMT_MAX_CHANNEL_NUMBER_6G)
+			return pwr_by_rate;
 
 		if (tpu->ext_pwr_lmt_en == true)
 			reg = PW_LMT_REGU_EXT_PWR;
@@ -4268,4 +4280,3 @@ s8 halrf_get_power_limit_value_na(struct rf_info * rf)
 {
 	return 127;
 }
-

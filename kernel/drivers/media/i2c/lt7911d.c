@@ -287,9 +287,9 @@ static void i2c_wr(struct v4l2_subdev *sd, u16 reg, u8 *values, u32 n)
 
 static u8 i2c_rd8(struct v4l2_subdev *sd, u16 reg)
 {
-	u32 val;
+	u8 val = 0;
 
-	i2c_rd(sd, reg, (u8 __force *)&val, 1);
+	i2c_rd(sd, reg, &val, 1);
 	return val;
 }
 

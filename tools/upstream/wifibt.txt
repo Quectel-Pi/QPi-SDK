@@ -1,8 +1,0 @@
-# 官方 M2 Debian post-wifibt.sh 的 AIC8800_SDIO 固件来源；驱动源码合并维护于 kernel/
-commit=b1eaf88c5b1c554fabce8e5daa4cbc8fc9faa6f3
-driver=kernel/drivers/net/wireless/aic8800
-firmware=external/rkwifibt/firmware/aic/sdio
-platform=CONFIG_PLATFORM_ROCKCHIP
-# 默认 AIC_FW_PATH=/lib/firmware；已有内核 .config 的配置优先。
-# 底包兼容 /vendor/etc/firmware（经符号链接指向 /usr/lib/firmware）。
-firmware_install=/usr/lib/firmware

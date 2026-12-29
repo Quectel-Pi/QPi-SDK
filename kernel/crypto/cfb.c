@@ -181,9 +181,11 @@ static int crypto_cfb_decrypt(struct skcipher_request *req)
 	struct crypto_skcipher *tfm = crypto_skcipher_reqtfm(req);
 	struct skcipher_walk walk;
 	const unsigned int bsize = crypto_cfb_bsize(tfm);
-	int err;
+	int err = 0;
 
 	err = skcipher_walk_virt(&walk, req, false);
+	if (err)
+		return err;
 
 	while (walk.nbytes >= bsize) {
 		err = crypto_cfb_decrypt_blocks(&walk, tfm);

@@ -166,6 +166,29 @@ UNUSUAL_DEV(0x2537, 0x1068, 0x0000, 0x9999,
 		US_FL_IGNORE_UAS),
 
 /*
+ * aigo U397 declares MaxStreams = 32 on its UAS endpoints (bInterfaceProtocol
+ * 0x62, AltSetting 1) but cannot actually route that many concurrent streams:
+ * the device returns stream IDs outside the range the xHC set up, so every
+ * read URB fails with COMP_INVALID_STREAM_ID_ERROR ("Stream transaction error
+ * ep 2 no id").  xhci then soft- then hard-resets the endpoint, the SCSI
+ * command sits for 30s and times out, and 1GB sequential reads collapse from
+ * ~270 MB/s to ~31 MB/s.  Writes are unaffected, reads fail intermittently
+ * (roughly 2 out of 5 runs).
+ *
+ * Not a host-side bug: Linux honours the advertised limit and requests 32+1
+ * streams instead of its default 256.  Use the device's own AltSetting 0
+ * (Bulk-Only Transport) instead, which it also declares and which runs this
+ * drive at a stable ~240 MB/s with zero errors.
+ *
+ * Reported-by: Quectel Pi M2 bring-up <support@quectel.com>
+ */
+UNUSUAL_DEV(0x3535, 0x6500, 0x0000, 0xffff,
+		"aigo",
+		"U397",
+		USB_SC_DEVICE, USB_PR_DEVICE, NULL,
+		US_FL_IGNORE_UAS),
+
+/*
  * Initially Reported-by: Takeo Nakayama <javhera@gmx.com>
  * UAS Ignore Reported by Steven Ellis <sellis@redhat.com>
  */

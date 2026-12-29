@@ -1784,6 +1784,8 @@ __nfs_lookup_revalidate(struct dentry *dentry, unsigned int flags,
 		if (dentry->d_fsdata == NFS_FSDATA_BLOCKED)
 			return -ECHILD;
 		parent = READ_ONCE(dentry->d_parent);
+		if (!parent)
+			return -ECHILD;
 		dir = d_inode_rcu(parent);
 		if (!dir)
 			return -ECHILD;
@@ -1796,7 +1798,11 @@ __nfs_lookup_revalidate(struct dentry *dentry, unsigned int flags,
 			       smp_load_acquire(&dentry->d_fsdata)
 			       != NFS_FSDATA_BLOCKED);
 		parent = dget_parent(dentry);
-		ret = reval(d_inode(parent), dentry, flags);
+		dir = d_inode(parent);
+		if (!dir)
+			ret = -ECHILD;
+		else
+			ret = reval(dir, dentry, flags);
 		dput(parent);
 	}
 	return ret;
@@ -1825,6 +1831,9 @@ static void block_revalidate(struct dentry *dentry)
 
 static void unblock_revalidate(struct dentry *dentry)
 {
+	if (unlikely(!dentry))
+		return;
+
 	/* store_release ensures wait_var_event() sees the update */
 	smp_store_release(&dentry->d_fsdata, NULL);
 	wake_up_var(&dentry->d_fsdata);

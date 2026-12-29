@@ -2146,11 +2146,12 @@ analogix_dp_bridge_mode_valid(struct drm_bridge *bridge,
 	struct analogix_dp_device *dp = bridge->driver_private;
 	struct drm_display_mode m;
 	u32 max_link_rate, max_lane_count;
-	u32 min_bpp;
+	u32 min_bpp = 24;
 
 	drm_mode_copy(&m, mode);
 
-	if (dp->plat_data->split_mode || dp->plat_data->dual_connector_split)
+	if ((dp->plat_data->split_mode || dp->plat_data->dual_connector_split) &&
+	    dp->plat_data->convert_to_origin_mode)
 		dp->plat_data->convert_to_origin_mode(&m);
 
 	if (info->color_formats & DRM_COLOR_FORMAT_YCBCR422)

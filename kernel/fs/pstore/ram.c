@@ -30,6 +30,11 @@
 #define RAMOOPS_KERNMSG_HDR "===="
 #define MIN_MEM_SIZE 4096UL
 
+/* M2 opts out during probe; preserve the default for other Rockchip boards. */
+static bool save_enabled = true;
+module_param(save_enabled, bool, 0600);
+MODULE_PARM_DESC(save_enabled, "enable saving ramoops logs (M2 default off)");
+
 static ulong record_size = MIN_MEM_SIZE;
 module_param(record_size, ulong, 0400);
 MODULE_PARM_DESC(record_size,
@@ -363,6 +368,9 @@ static int notrace ramoops_pstore_write(struct pstore_record *record)
 	struct persistent_ram_zone *prz;
 	size_t size, hlen;
 
+	if (!READ_ONCE(save_enabled))
+		return 0;
+
 	if (record->type == PSTORE_TYPE_CONSOLE) {
 		if (!cxt->cprz)
 			return -ENOMEM;
@@ -445,6 +453,9 @@ static int notrace ramoops_pstore_write(struct pstore_record *record)
 static int notrace ramoops_pstore_write_user(struct pstore_record *record,
 					     const char __user *buf)
 {
+	if (!READ_ONCE(save_enabled))
+		return record->size;
+
 	if (record->type == PSTORE_TYPE_PMSG) {
 		struct ramoops_context *cxt = record->psi->data;
 
@@ -826,6 +837,9 @@ static int ramoops_probe(struct platform_device *pdev)
 	phys_addr_t paddr;
 	int err = -EINVAL;
 	int i = 0;
+
+	if (of_machine_is_compatible("quectel,pi-m2-rk3576"))
+		WRITE_ONCE(save_enabled, false);
 
 	/*
 	 * Only a single ramoops area allowed at a time, so fail extra

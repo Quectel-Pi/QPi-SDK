@@ -2053,12 +2053,18 @@ static int hdmi_phy_configure_dwc_hdmi_3d_tx(struct dw_hdmi *hdmi,
 	    phy_config->mpixelclock == ~0UL)
 		return -EINVAL;
 
-	if (!hdmi_bus_fmt_is_yuv422(hdmi->hdmi_data.enc_out_bus_format))
+	if (!hdmi_bus_fmt_is_yuv422(hdmi->hdmi_data.enc_out_bus_format)) {
+		if (depth < 8)
+			return -EINVAL;
 		depth = fls(depth - 8);
-	else
+	} else {
 		depth = 0;
+	}
 	if (depth)
 		depth--;
+	if (depth >= ARRAY_SIZE(mpll_config->res) ||
+	    depth >= ARRAY_SIZE(curr_ctrl->curr))
+		return -EINVAL;
 
 	dw_hdmi_phy_i2c_write(hdmi, mpll_config->res[depth].cpce,
 			      HDMI_3D_TX_PHY_CPCE_CTRL);

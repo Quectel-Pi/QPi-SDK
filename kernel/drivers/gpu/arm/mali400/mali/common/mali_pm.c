@@ -568,8 +568,9 @@ static void mali_pm_domain_power_up(u32 power_up_mask,
 						    domain),
 					    struct mali_l2_cache_core,
 					    pm_domain_list) {
-			MALI_DEBUG_ASSERT(*num_l2_up <
-					  MALI_MAX_NUMBER_OF_L2_CACHE_CORES);
+			if (*num_l2_up >=
+			    MALI_MAX_NUMBER_OF_L2_CACHE_CORES)
+				break;
 			l2_up[*num_l2_up] = l2_cache;
 			(*num_l2_up)++;
 		}
@@ -579,8 +580,8 @@ static void mali_pm_domain_power_up(u32 power_up_mask,
 					    mali_pm_domain_get_group_list(domain),
 					    struct mali_group,
 					    pm_domain_list) {
-			MALI_DEBUG_ASSERT(*num_groups_up <
-					  MALI_MAX_NUMBER_OF_GROUPS);
+			if (*num_groups_up >= MALI_MAX_NUMBER_OF_GROUPS)
+				break;
 			groups_up[*num_groups_up] = group;
 
 			(*num_groups_up)++;
@@ -1235,6 +1236,8 @@ void mali_pm_power_cost_setup(void)
 	u32 max_domain_mask = 0;
 	u32 max_domain_id = 0;
 	u32 always_on_pp_cores = 0;
+	u32 num_cores = min_t(u32, mali_executor_get_num_cores_total(),
+			      MALI_MAX_NUMBER_OF_PHYSICAL_PP_GROUPS);
 
 	u32 num_pp, cost, mask;
 	u32 i, j , k;
@@ -1267,12 +1270,14 @@ void mali_pm_power_cost_setup(void)
 		}
 	}
 	max_domain_id = _mali_osk_fls(max_domain_mask);
+	always_on_pp_cores = min_t(u32, always_on_pp_cores, num_cores);
 
 	/*
 	 * Try all combinations of power domains and check how many PP cores
 	 * they have and their power cost.
 	 */
-	for (mask = 0; mask < (1 << max_domain_id); mask++) {
+	max_domain_id = min_t(u32, max_domain_id, 31);
+	for (mask = 0; mask < (1U << max_domain_id); mask++) {
 		num_pp = 0;
 		cost = 0;
 
@@ -1291,7 +1296,7 @@ void mali_pm_power_cost_setup(void)
 	 * If we want to enable x pp cores, if x is less than number of always_on pp cores,
 	 * all of pp cores we will enable must be always_on pp cores.
 	 */
-	for (i = 0; i < mali_executor_get_num_cores_total(); i++) {
+	for (i = 0; i < num_cores; i++) {
 		if (i < always_on_pp_cores) {
 			mali_pm_domain_power_cost_result[i + 1][MALI_MAX_NUMBER_OF_DOMAINS - 1]
 				= i + 1;
@@ -1302,7 +1307,7 @@ void mali_pm_power_cost_setup(void)
 	}
 
 	/* In this loop, variable i represent for the number of non-always on pp cores we want to enabled. */
-	for (i = 0; i < (mali_executor_get_num_cores_total() - always_on_pp_cores); i++) {
+	for (i = 0; i < (num_cores - always_on_pp_cores); i++) {
 		if (best_mask[i] == 0) {
 			/* This MP variant is not available */
 			continue;
@@ -1314,7 +1319,7 @@ void mali_pm_power_cost_setup(void)
 
 		for (j = MALI_DOMAIN_INDEX_PP0; j <= MALI_DOMAIN_INDEX_PP7; j++) {
 			if (0 < domain_config[j]
-			    && (MALI_PM_DOMAIN_DUMMY_MASK != domain_config[i])) {
+			    && (MALI_PM_DOMAIN_DUMMY_MASK != domain_config[j])) {
 				cores_in_domain[_mali_osk_fls(domain_config[j]) - 1]++;
 			}
 		}

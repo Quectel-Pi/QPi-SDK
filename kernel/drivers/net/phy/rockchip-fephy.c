@@ -226,6 +226,21 @@ static irqreturn_t rockchip_fephy_wol_irq_thread(int irq, void *dev_id)
 	return IRQ_HANDLED;
 }
 
+static void rockchip_fephy_append_dump(char *buf, int group, int reg, int val)
+{
+	size_t len;
+
+	if (!buf)
+		return;
+
+	len = strnlen(buf, PAGE_SIZE);
+	if (len >= PAGE_SIZE - 1)
+		return;
+
+	scnprintf(buf + len, PAGE_SIZE - len, "group%d %2d: 0x%x\n",
+		  group, reg, val);
+}
+
 static void rockchip_fephy_dump_cfg1_group_regs(struct phy_device *phydev, int group, char *buf)
 {
 	int reg = 0, val = 0;
@@ -237,7 +252,7 @@ static void rockchip_fephy_dump_cfg1_group_regs(struct phy_device *phydev, int g
 			return;
 		}
 		if (buf)
-			sprintf(buf, "%sgroup%d %2d: 0x%x\n", buf, group, reg, val);
+			rockchip_fephy_append_dump(buf, group, reg, val);
 		else
 			pr_info("group%d reg_%02d: 0x%x\n", group, reg, val);
 	}
@@ -254,7 +269,7 @@ static void rockchip_fephy_dump_afe_group_regs(struct phy_device *phydev, int gr
 			return;
 		}
 		if (buf)
-			sprintf(buf, "%sgroup%d %2d: 0x%x\n", buf, group, reg, val);
+			rockchip_fephy_append_dump(buf, group, reg, val);
 		else
 			pr_info("group%d reg_%02d: 0x%x\n", group, reg, val);
 	}
@@ -271,7 +286,7 @@ static void rockchip_fephy_dump_bist_group_regs(struct phy_device *phydev, int g
 			return;
 		}
 		if (buf)
-			sprintf(buf, "%sgroup%d %2d: 0x%x\n", buf, group, reg, val);
+			rockchip_fephy_append_dump(buf, group, reg, val);
 		else
 			pr_info("group%d reg_%02d: 0x%x\n", group, reg, val);
 	}
@@ -288,7 +303,7 @@ static void rockchip_fephy_dump_cfg_read_group_regs(struct phy_device *phydev, i
 			return;
 		}
 		if (buf)
-			sprintf(buf, "%sgroup%d %2d: 0x%x\n", buf, group, reg, val);
+			rockchip_fephy_append_dump(buf, group, reg, val);
 		else
 			pr_info("group%d reg_%02d: 0x%x\n", group, reg, val);
 	}
@@ -305,7 +320,7 @@ static void rockchip_fephy_dump_wol_group_regs(struct phy_device *phydev, int gr
 			return;
 		}
 		if (buf)
-			sprintf(buf, "%sgroup%d %2d: 0x%x\n", buf, group, reg, val);
+			rockchip_fephy_append_dump(buf, group, reg, val);
 		else
 			pr_info("group%d reg_%02d: 0x%x\n", group, reg, val);
 	}
@@ -452,6 +467,9 @@ phy_param_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
 	struct phy_device *phydev = to_phy_device(dev);
 	struct rockchip_fephy_priv *priv = phydev->priv;
+
+	if (buf)
+		buf[0] = '\0';
 
 	switch (priv->current_group) {
 	case GROUP_CFG0:

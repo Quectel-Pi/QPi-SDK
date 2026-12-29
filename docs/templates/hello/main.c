@@ -15,13 +15,15 @@ int main(void)
     struct utsname info;
 
     /* 打印在向导中填写的消息 */
-    printf("{{MESSAGE}}\n");
+    puts("{{MESSAGE}}");
 
     /* 读取并打印系统信息 */
-    if (uname(&info) == 0) {
-        printf("System  : %s %s\n", info.sysname, info.release);
-        printf("Machine : %s\n", info.machine);
+    if (uname(&info) < 0) {
+        perror("uname");
+        return 1;
     }
+    printf("System  : %s %s\n", info.sysname, info.release);
+    printf("Machine : %s\n", info.machine);
 
     printf("Project : {{PROJECT_NAME}}\n");
     printf("Done!\n");

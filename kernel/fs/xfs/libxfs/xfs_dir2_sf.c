@@ -23,7 +23,7 @@ static void xfs_dir2_sf_addname_easy(xfs_da_args_t *args,
 				     xfs_dir2_sf_entry_t *sfep,
 				     xfs_dir2_data_aoff_t offset,
 				     int new_isize);
-static void xfs_dir2_sf_addname_hard(xfs_da_args_t *args, int objchange,
+static int xfs_dir2_sf_addname_hard(xfs_da_args_t *args, int objchange,
 				     int new_isize);
 static int xfs_dir2_sf_addname_pick(xfs_da_args_t *args, int objchange,
 				    xfs_dir2_sf_entry_t **sfepp,
@@ -376,8 +376,15 @@ xfs_dir2_sf_addname(
 
 	trace_xfs_dir2_sf_addname(args);
 
-	ASSERT(xfs_dir2_sf_lookup(args) == -ENOENT);
 	dp = args->dp;
+	/* Validate before lookup, entry traversal or inode-number conversion. */
+	if (dp->i_df.if_format != XFS_DINODE_FMT_LOCAL ||
+	    !dp->i_df.if_u1.if_data ||
+	    dp->i_disk_size != dp->i_df.if_bytes ||
+	    dp->i_disk_size > xfs_inode_data_fork_size(dp) ||
+	    xfs_dir2_sf_verify(dp))
+		return -EFSCORRUPTED;
+	ASSERT(xfs_dir2_sf_lookup(args) == -ENOENT);
 	ASSERT(dp->i_df.if_format == XFS_DINODE_FMT_LOCAL);
 	ASSERT(dp->i_disk_size >= offsetof(struct xfs_dir2_sf_hdr, parent));
 	ASSERT(dp->i_df.if_bytes == dp->i_disk_size);
@@ -440,7 +447,9 @@ xfs_dir2_sf_addname(
 		ASSERT(pick == 2);
 		if (objchange)
 			xfs_dir2_sf_toino8(args);
-		xfs_dir2_sf_addname_hard(args, objchange, new_isize);
+		error = xfs_dir2_sf_addname_hard(args, objchange, new_isize);
+		if (error)
+			return error;
 	}
 	xfs_trans_log_inode(args->trans, dp, XFS_ILOG_CORE | XFS_ILOG_DDATA);
 	return 0;
@@ -505,7 +514,7 @@ xfs_dir2_sf_addname_easy(
  * the entries.
  */
 /* ARGSUSED */
-static void
+static int
 xfs_dir2_sf_addname_hard(
 	xfs_da_args_t		*args,		/* operation arguments */
 	int			objchange,	/* changing inode number size */
@@ -530,6 +539,8 @@ xfs_dir2_sf_addname_hard(
 	 */
 	sfp = (xfs_dir2_sf_hdr_t *)dp->i_df.if_u1.if_data;
 	old_isize = (int)dp->i_disk_size;
+	if (old_isize <= 0)
+		return -EFSCORRUPTED;
 	buf = kmem_alloc(old_isize, 0);
 	oldsfp = (xfs_dir2_sf_hdr_t *)buf;
 	memcpy(oldsfp, sfp, old_isize);
@@ -550,6 +561,11 @@ xfs_dir2_sf_addname_hard(
 		if (offset + add_datasize <= new_offset)
 			break;
 	}
+	nbytes = (int)((char *)oldsfep - (char *)oldsfp);
+	if (nbytes < 0 || nbytes > old_isize) {
+		kmem_free(buf);
+		return -EFSCORRUPTED;
+	}
 	/*
 	 * Get rid of the old directory, then allocate space for
 	 * the new one.  We do this so xfs_idata_realloc won't copy
@@ -564,7 +580,6 @@ xfs_dir2_sf_addname_hard(
 	/*
 	 * Copy the first part of the directory, including the header.
 	 */
-	nbytes = (int)((char *)oldsfep - (char *)oldsfp);
 	memcpy(sfp, oldsfp, nbytes);
 	sfep = (xfs_dir2_sf_entry_t *)((char *)sfp + nbytes);
 	/*
@@ -588,6 +603,7 @@ xfs_dir2_sf_addname_hard(
 	kmem_free(buf);
 	dp->i_disk_size = new_isize;
 	xfs_dir2_sf_check(args);
+	return 0;
 }
 
 /*

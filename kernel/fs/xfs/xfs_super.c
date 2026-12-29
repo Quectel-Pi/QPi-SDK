@@ -692,7 +692,8 @@ xfs_fs_inode_init_once(
 {
 	struct xfs_inode	*ip = inode;
 
-	memset(ip, 0, sizeof(struct xfs_inode));
+	memset(ip, 0, offsetof(struct xfs_inode, i_vnode));
+	memset_after(ip, 0, i_vnode);
 
 	/* vfs inode */
 	inode_init_once(VFS_I(ip));

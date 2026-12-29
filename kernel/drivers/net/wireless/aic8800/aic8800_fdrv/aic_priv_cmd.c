@@ -1783,6 +1783,10 @@ static int aic_priv_cmd_fwlog_switch(struct rwnx_hw *rwnx_hw, int argc,
 	}
 
 	func = command_strtoul(argv[1], NULL, 10);
+	if (func != 0 && func != 1) {
+		AICWFDBG(LOGINFO, "%s invalid switch value: %d\n", __func__, func);
+		return -EINVAL;
+	}
 	AICWFDBG(LOGINFO, "fwlog switch: %d\n", func);
 
 	if(rwnx_hw->sdiodev->chipid < PRODUCT_ID_AIC8800D80X2){
@@ -2122,10 +2126,10 @@ int get_cs_info(struct rwnx_vif *vif, u8 *mac_addr, u8 *val)
     u8 phymode = 0;
     u32 tx_phyrate = 0, rx_phyrate = 0;
     struct aicwf_cs_info cs_info;
-    struct station_info sinfo;
+    struct station_info sinfo = {0};
     struct rwnx_sta_stats *stats;
     struct rx_vector_2 *rx_vect2;
-    struct rwnx_chanctx *ctxt;
+    struct rwnx_chanctx *ctxt = NULL;
 
 	if (RWNX_VIF_TYPE(vif) == NL80211_IFTYPE_MONITOR)
 		return -EINVAL;
@@ -2399,9 +2403,12 @@ int android_priv_cmd(struct net_device *net, struct ifreq *ifr, int cmd)
 			}
 			bytes_written = get_cs_info(vif, mac_addr, val);
 			AICWFDBG(LOGDEBUG, "bytewritten=%d, addr=%pM\n", bytes_written, mac_addr);
-
-
-			memcpy(command, val, bytes_written);
+			if (bytes_written < 0 || bytes_written > buf_size) {
+				ret = -EINVAL;
+				goto exit;
+			}
+			if (bytes_written > 0)
+				memcpy(command, val, bytes_written);
 
 			goto exit;
 		}
@@ -2681,4 +2688,3 @@ exit:
 	Sreturn ret;
 }
 #endif
-

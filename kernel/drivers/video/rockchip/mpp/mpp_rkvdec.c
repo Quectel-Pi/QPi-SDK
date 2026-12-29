@@ -18,6 +18,7 @@
 #include <linux/module.h>
 #include <linux/types.h>
 #include <linux/of_platform.h>
+#include <linux/overflow.h>
 #include <linux/slab.h>
 #include <linux/uaccess.h>
 #include <linux/regmap.h>
@@ -459,11 +460,19 @@ static int fill_scaling_list_pps(struct rkvdec_task *task,
 				 int pps_info_size, int sub_addr_offset)
 {
 	struct dma_buf *dmabuf = NULL;
-	struct iosys_map map;
+	struct iosys_map map = {};
 	u8 *pps = NULL;
 	u32 scaling_fd = 0;
 	int ret = 0;
-	u32 base = sub_addr_offset;
+	size_t base = sub_addr_offset;
+	size_t pps_size;
+
+	if (offset < 0 || count <= 0 || pps_info_size <= 0 ||
+	    sub_addr_offset < 0 ||
+	    check_mul_overflow((size_t)count, (size_t)pps_info_size, &pps_size) ||
+	    base > (size_t)pps_info_size ||
+	    sizeof(scaling_fd) > (size_t)pps_info_size - base)
+		return -EINVAL;
 
 	dmabuf = dma_buf_get(fd);
 	if (IS_ERR_OR_NULL(dmabuf)) {
@@ -471,7 +480,14 @@ static int fill_scaling_list_pps(struct rkvdec_task *task,
 		return -ENOENT;
 	}
 
-	ret = dma_buf_begin_cpu_access(dmabuf, DMA_FROM_DEVICE);
+	/* Validate the whole PPS array before any mapping pointer arithmetic. */
+	if ((size_t)offset > dmabuf->size ||
+	    pps_size > dmabuf->size - (size_t)offset) {
+		ret = -EINVAL;
+		goto access_failed;
+	}
+
+	ret = dma_buf_begin_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
 	if (ret) {
 		mpp_err("can't access the pps buffer\n");
 		goto access_failed;
@@ -481,6 +497,10 @@ static int fill_scaling_list_pps(struct rkvdec_task *task,
 	if (ret) {
 		mpp_err("can't access the pps buffer\n");
 		goto vmap_failed;
+	}
+	if (map.is_iomem || !map.vaddr) {
+		ret = -EINVAL;
+		goto task_fd_failed;
 	}
 	pps = map.vaddr + offset;
 	/* NOTE: scaling buffer in pps, have no offset */
@@ -513,7 +533,13 @@ static int fill_scaling_list_pps(struct rkvdec_task *task,
 task_fd_failed:
 	dma_buf_vunmap(dmabuf, &map);
 vmap_failed:
-	dma_buf_end_cpu_access(dmabuf, DMA_FROM_DEVICE);
+	{
+		int end_ret;
+
+		end_ret = dma_buf_end_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
+		if (!ret)
+			ret = end_ret;
+	}
 access_failed:
 	dma_buf_put(dmabuf);
 
@@ -526,7 +552,7 @@ static int rkvdec_process_scl_fd(struct mpp_session *session,
 {
 	int ret = 0;
 	int pps_fd;
-	u32 pps_offset;
+	s64 pps_offset;
 	int idx = RKVDEC_REG_PPS_BASE_INDEX;
 	u32 fmt = RKVDEC_GET_FORMAT(task->reg[RKVDEC_REG_SYS_CTRL_INDEX]);
 
@@ -540,7 +566,7 @@ static int rkvdec_process_scl_fd(struct mpp_session *session,
 
 	pps_offset += mpp_query_reg_offset_info(&task->off_inf, idx);
 	if (pps_fd > 0) {
-		int pps_info_offset;
+		s64 pps_info_offset;
 		int pps_info_count;
 		int pps_info_size;
 		int scaling_list_addr_offset;
@@ -569,7 +595,7 @@ static int rkvdec_process_scl_fd(struct mpp_session *session,
 		mpp_debug(DEBUG_PPS_FILL,
 			  "scaling list filling parameter:\n");
 		mpp_debug(DEBUG_PPS_FILL,
-			  "pps_info_offset %d\n", pps_info_offset);
+			  "pps_info_offset %lld\n", pps_info_offset);
 		mpp_debug(DEBUG_PPS_FILL,
 			  "pps_info_count  %d\n", pps_info_count);
 		mpp_debug(DEBUG_PPS_FILL,
@@ -579,6 +605,10 @@ static int rkvdec_process_scl_fd(struct mpp_session *session,
 			  scaling_list_addr_offset);
 
 		if (pps_info_count) {
+			if (pps_info_offset < 0 || pps_info_offset > INT_MAX) {
+				ret = -EINVAL;
+				goto fail;
+			}
 			ret = fill_scaling_list_pps(task, pps_fd,
 						    pps_info_offset,
 						    pps_info_count,

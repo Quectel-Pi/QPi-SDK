@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
- * Shared M2 wiring and both panel profiles, compiled into one DTB.
+ * Shared M2 wiring and the panel profile list, compiled into one DTB.
  * U-Boot and Linux select the profile: Goodix 0x14 = 8-inch C,
- * 0x5d = 4.3-inch A. Including a profile does not activate that screen.
+ * 0x5d = 4.3-inch A or (no MCU at 0x45) 3.5-inch H.
+ * Including a profile does not activate that screen.
  */
 #include "dsi-panel-waveshare-8inch-c-m2.dtsi"
 #include "dsi-panel-waveshare-4.3inch-a-m2.dtsi"
+#include "dsi-panel-waveshare-3.5inch-h-m2.dtsi"
 
 /* Enable the boot logo after U-Boot selects the matching panel profile. */
 &route_dsi {
@@ -16,6 +18,7 @@
 	compatible = "waveshare,m2-auto-panel";
 	powerio-supply = <&m2_lcm_3v3>;
 	waveshare,4.3-profile = <&m2_ws43_profile>;
+	waveshare,3.5-profile = <&m2_ws35_profile>;
 };
 
 &m2_ws_backlight {

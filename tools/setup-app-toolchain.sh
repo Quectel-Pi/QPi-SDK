@@ -2,11 +2,26 @@
 # Debian arm64 工具链只解包进 sysroot；不在宿主安装 arm64 包，不修改底包镜像。
 set -euo pipefail
 export LC_ALL=C
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SYSROOT="$(realpath -m "${QPI_SYSROOT:-$ROOT/prebuilds/debian-sysroot}")"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+SYSROOT="$(realpath -m -- "${QPI_SYSROOT:-$ROOT/prebuilds/debian/sysroot}")"
 MODE="${1:-install}"
 case "$MODE" in install|--check|--plan) ;; *) echo "用法: bash $0 [install|--check|--plan]" >&2; exit 2 ;; esac
 fail() { echo "[ERROR] $*" >&2; exit 1; }
+for path in "$ROOT/tools/sysroot" "$ROOT/prebuilds/sysroot" "$ROOT/prebuilds/debian-sysroot"; do
+    path="$(realpath -m -- "$path")"
+    [[ "$SYSROOT" != "$path" && "$SYSROOT" != "$path/"* ]] ||
+        fail "旧 sysroot 入口已停用，请用 tools/migrate-sdk-layout.sh 检查并迁移到 prebuilds/debian/sysroot"
+done
+for path in "$ROOT" "$ROOT/prebuilds" "$ROOT/sources" "$ROOT/kernel" "$ROOT/tools" "$ROOT/toolchains" "$ROOT/build/m2-linux" \
+            "$ROOT/prebuilds/linux" "$ROOT/prebuilds/debian/base_image" "$ROOT/prebuilds/debian/downloads" "$ROOT/prebuilds/debian/backups"; do
+    path="$(realpath -m -- "$path")"
+    if [[ "$SYSROOT" == / || "$SYSROOT" == "$path" || "$path" == "$SYSROOT/"* ||
+                    ( "$path" != "$ROOT" && "$SYSROOT" == "$path/"* &&
+                        ! ( "$path" == "$(realpath -m -- "$ROOT/prebuilds")" && "$SYSROOT" == "$(realpath -m -- "$ROOT/prebuilds/debian/sysroot")" ) ) ]]; then
+        fail "拒绝使用仓库/原始资源/Linux 资源作为 Debian sysroot: $SYSROOT"
+    fi
+done
+export QPI_SYSROOT="$SYSROOT"
 [[ -f "$SYSROOT/var/lib/dpkg/status" ]] || fail "缺少 sysroot 包状态，请先提取 rootfs: $SYSROOT"
 WRAPPERS="$ROOT/toolchains/m2-debian-rootfs-toolchain/bin"
 WORK="$(mktemp -d /tmp/qpi-app-toolchain.XXXXXX)"

@@ -8,9 +8,9 @@ case "$MODE" in
     --check|--apply) [[ $# -le 1 ]] || exit 2 ;;
     *) echo "用法: bash tools/migrate-sdk-layout.sh [--check|--apply]" >&2; exit 2 ;;
 esac
-dest="$ROOT/prebuilds/debian-sysroot"
+dest="$ROOT/prebuilds/debian/sysroot"
 sources=()
-for path in "$ROOT/tools/sysroot" "$ROOT/prebuilds/sysroot"; do
+for path in "$ROOT/tools/sysroot" "$ROOT/prebuilds/sysroot" "$ROOT/prebuilds/debian-sysroot"; do
     if [[ -e "$path" || -L "$path" ]]; then sources+=("$path"); fi
 done
 if (( ${#sources[@]} > 1 )) ||
@@ -25,7 +25,7 @@ if (( ${#sources[@]} == 1 )); then
         echo "[ERROR] 旧路径不是普通目录，请手工检查: $src" >&2; exit 1;
     }
     if [[ "$MODE" = --apply ]]; then
-        mkdir -p "$ROOT/prebuilds"
+        mkdir -p "$(dirname "$dest")"
         mv -T --no-clobber -- "$src" "$dest"
         [[ ! -e "$src" && -d "$dest" ]] || { echo '[ERROR] 迁移未完成' >&2; exit 1; }
         echo "[OK] 已移动: $src -> $dest"

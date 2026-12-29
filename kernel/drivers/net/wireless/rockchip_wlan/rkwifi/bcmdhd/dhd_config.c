@@ -5224,7 +5224,9 @@ dhd_conf_set_ampdu_mpdu(dhd_pub_t *dhd)
 	}
 
 	if (val > 0) {
-		snprintf(ampdu_mpdu+strlen(ampdu_mpdu), sizeof(ampdu_mpdu), "%d", val);
+		size_t used = strlen(ampdu_mpdu);
+		if (used < sizeof(ampdu_mpdu))
+			snprintf(ampdu_mpdu + used, sizeof(ampdu_mpdu) - used, "%d", val);
 		dhd_conf_set_wl_cmd(dhd, ampdu_mpdu, TRUE);
 	}
 }

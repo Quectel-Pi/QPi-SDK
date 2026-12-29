@@ -8,7 +8,7 @@ ifeq ($(origin CC),default)
 CC      := aarch64-linux-gnu-gcc
 endif
 CC      ?= aarch64-linux-gnu-gcc
-SYSROOT ?= ../../prebuilds/debian-sysroot
+SYSROOT ?= ../../prebuilds/debian/sysroot
 
 CFLAGS  ?= --sysroot=$(SYSROOT) \
            -I$(SYSROOT)/usr/include -I$(SYSROOT)/usr/include/aarch64-linux-gnu \

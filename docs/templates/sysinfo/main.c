@@ -2,8 +2,8 @@
  * ============================================================
  *  Quectel M2 (RK3576) 系统信息监控示例
  * ------------------------------------------------------------
- *  功能: 读取 CPU/温度/内存/负载/磁盘等系统信息
- *  预期现象: 打印 RK3576 系统状态
+ *  功能: 查询板卡型号、thermal_zone0 温度、可用内存、负载、根文件系统和内核版本
+ *  预期现象: 默认打印一份状态；循环模式每 2 秒刷新，按 Ctrl+C 退出
  * ============================================================
  */
 
@@ -14,15 +14,17 @@
 
 #define MONITOR {{MONITOR_SELECT}}   /* 0=once 1=loop */
 
-static void read_file(const char *path, char *out, size_t size)
+static int read_file(const char *path, char *out, size_t size)
 {
     FILE *fp = fopen(path, "r");
-    if (!fp) { snprintf(out, size, "(不可读)"); return; }
-    if (!fgets(out, size, fp)) snprintf(out, size, "(空)");
+    if (!fp) { snprintf(out, size, "(不可读)"); return -1; }
+    int readable = fgets(out, size, fp) != NULL;
+    if (!readable) snprintf(out, size, "(空)");
     fclose(fp);
     /* 去掉换行 */
     size_t n = strlen(out);
     while (n && (out[n-1] == '\n' || out[n-1] == '\r')) out[--n] = '\0';
+    return readable ? 0 : -1;
 }
 
 static void print_sysinfo(void)
@@ -41,24 +43,32 @@ static void print_sysinfo(void)
     printf("SoC     : %s\n", buf);
 
     /* 温度 (thermal zone 0) */
-    read_file("/sys/class/thermal/thermal_zone0/temp", buf, sizeof(buf));
-    printf("Temp    : %.1f °C\n", atoi(buf) / 1000.0);
+    char zone[64];
+    read_file("/sys/class/thermal/thermal_zone0/type", zone, sizeof(zone));
+    long temp;
+    if (read_file("/sys/class/thermal/thermal_zone0/temp", buf, sizeof(buf)) == 0 &&
+        sscanf(buf, "%ld", &temp) == 1)
+        printf("Temp    : %.1f °C (%s)\n", temp / 1000.0, zone);
+    else
+        printf("Temp    : 不可用 (%s)\n", zone);
 
     /* 内存 */
-    read_file("/proc/meminfo", buf, sizeof(buf));
-    long mem_total = 0, mem_free = 0;
-    sscanf(buf, "MemTotal: %ld kB", &mem_total);
+    long mem_total = 0, mem_available = -1;
     FILE *fp = fopen("/proc/meminfo", "r");
     if (fp) {
         char line[128];
         while (fgets(line, sizeof(line), fp)) {
-            if (sscanf(line, "MemFree: %ld kB", &mem_free) == 1) break;
+            if (sscanf(line, "MemTotal: %ld kB", &mem_total) == 1) continue;
+            if (sscanf(line, "MemAvailable: %ld kB", &mem_available) == 1) break;
         }
         fclose(fp);
     }
-    printf("Memory  : %ld MB total, %ld MB free (%.0f%% used)\n",
-           mem_total / 1024, mem_free / 1024,
-           mem_total ? 100.0 * (mem_total - mem_free) / mem_total : 0);
+    if (mem_total > 0 && mem_available >= 0 && mem_available <= mem_total)
+        printf("Memory  : %ld MiB total, %ld MiB available (%.0f%% used estimate)\n",
+               mem_total / 1024, mem_available / 1024,
+               100.0 * (mem_total - mem_available) / mem_total);
+    else
+        printf("Memory  : 不可用（缺少有效的 MemTotal/MemAvailable）\n");
 
     /* 负载 */
     read_file("/proc/loadavg", buf, sizeof(buf));

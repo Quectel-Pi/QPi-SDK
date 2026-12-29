@@ -1231,7 +1231,7 @@ static void rmnet_mbim_rx_handler(void *dev, struct sk_buff *skb_in)
 	int ndpoffset, len;
 	u16 wSequence;
 	struct sk_buff_head skb_chain;
-	struct sk_buff *qmap_skb;
+	struct sk_buff *qmap_skb = NULL;
 
 	__skb_queue_head_init(&skb_chain);
 
@@ -1360,6 +1360,8 @@ static void rmnet_mbim_rx_handler(void *dev, struct sk_buff *skb_in)
 				break;
 				default:
 					MSG_ERR("unknow skb->protocol %02x\n", skb_in->data[offset]);
+					dev_kfree_skb_any(qmap_skb);
+					qmap_skb = NULL;
 					goto error;
 			}
 			

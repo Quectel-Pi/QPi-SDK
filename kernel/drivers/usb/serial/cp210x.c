@@ -1004,6 +1004,8 @@ static speed_t cp210x_get_an205_rate(speed_t baud)
 		if (baud <= cp210x_an205_table1[i].high)
 			break;
 	}
+	if (i == ARRAY_SIZE(cp210x_an205_table1))
+		i = ARRAY_SIZE(cp210x_an205_table1) - 1;
 
 	return cp210x_an205_table1[i].rate;
 }
@@ -1612,7 +1614,9 @@ static int cp210x_gpio_init_valid_mask(struct gpio_chip *gc,
 	struct device *dev = &serial->interface->dev;
 	unsigned long altfunc_mask = priv->gpio_altfunc;
 
-	bitmap_complement(valid_mask, &altfunc_mask, ngpios);
+	bitmap_zero(valid_mask, ngpios);
+	bitmap_complement(valid_mask, &altfunc_mask,
+			  min_t(unsigned int, ngpios, BITS_PER_LONG));
 
 	if (bitmap_empty(valid_mask, ngpios))
 		dev_dbg(dev, "no pin configured for GPIO\n");

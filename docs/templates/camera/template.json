@@ -4,8 +4,8 @@
   "icon": "📷",
   "tag": "摄像头",
   "category": "外设",
-  "description": "通过 V4L2 从 M2 摄像头（IMX477 / IMX219）抓取一帧 RAW 图像并保存为 PPM 文件，验证摄像头链路。",
-  "expected": "板子上生成 .ppm 图片文件，可用 adb pull 到电脑查看；或配合 rkaiq 输出可用预览。",
+  "description": "通过 V4L2 从已确认的采集节点抓取 NV12/NV12M，默认保存 PNG 和源格式元数据，也可显式保存原始 NV12。",
+  "expected": "生成 frameN.nv12 和 frameN.txt，正常返回 0；原始帧需按实际尺寸转换查看，不含预览、RKNN 或 Bayer 处理。",
   "difficulty": 3,
   "peripherals": [
     "摄像头",
@@ -26,26 +26,26 @@
     "VIDEO_DEV": {
       "label": "视频设备节点",
       "type": "text",
-      "default": "/dev/video0",
-      "hint": "IMX477 主链路通常为 /dev/video0；板子上 ls /dev/video* 查看"
+      "default": "",
+      "hint": "先查询 media graph 和 V4L2 capture capabilities；运行时用 --device 指定确认的节点，不由 sensor 名猜 video 编号"
     },
     "WIDTH": {
       "label": "宽度 (像素)",
       "type": "text",
-      "default": "1920",
-      "hint": "IMX477 当前支持 1920x1080"
+      "default": "640",
+      "hint": "请求宽度，可用 --width 覆盖；必须读取驱动实际返回尺寸"
     },
     "HEIGHT": {
       "label": "高度 (像素)",
       "type": "text",
-      "default": "1080",
-      "hint": "IMX477 当前支持 1920x1080"
+      "default": "480",
+      "hint": "请求高度，可用 --height 覆盖；先查询支持尺寸"
     },
     "FRAMES": {
       "label": "抓帧数量",
       "type": "text",
       "default": "1",
-      "hint": "抓取多少帧，每帧保存为 frameN.ppm"
+      "hint": "1至60帧，--frames可覆盖；每帧超时默认3000ms，输出目录必须存在且不能覆盖旧文件"
     }
   }
 }

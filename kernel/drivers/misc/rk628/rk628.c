@@ -760,7 +760,7 @@ static void rk628_current_display_route(struct rk628 *rk628, char *input_s,
 
 static void rk628_show_current_display_route(struct rk628 *rk628)
 {
-	char input_s[10], output_s[30];
+	char input_s[10] = { 0 }, output_s[30] = { 0 };
 
 	rk628_current_display_route(rk628, input_s, sizeof(input_s),
 				    output_s, sizeof(output_s));
