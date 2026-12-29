@@ -270,8 +270,7 @@ HTTPS 客户端与 JSON 库，可以直接调 OpenAI 兼容接口。
 | DNS | `Qhal_socket_gethostbyname()` |
 | JSON | `Quos_cjsonParse()` / `Quos_cjsonCreateObject()` / `Quos_cjsonPrintUnformatted()` |
 
-**完整可编译示例**：[qth-llm-chat](../../../docs/examples/qth-llm-chat/README.md)
-（交叉编译已验证，实板对话需自备接口与 Key）
+本仓库不交付完整的 OCPU 大模型示例工程；请向移远或 FAE 获取与模组和 SDK 版本匹配的资料，按实际接口合同实现并验证。
 
 ### 必须遵守的四条
 
@@ -345,8 +344,6 @@ HTTPS 客户端与 JSON 库，可以直接调 OpenAI 兼容接口。
 | [ai-checklist.md](references/ai-checklist.md) | **AI 执行清单**，含阻塞点与验收标准 |
 | [architecture.md](references/architecture.md) | **架构认知**，大模型在哪、三种场景、常见误解 |
 | [template_ql_iotmain.c](references/template_ql_iotmain.c) | **完整可编译模板**（已实测） |
-| [qth-cloud-demo](../../../docs/examples/qth-cloud-demo/README.md) | 连云示例（DMP 上线 + 透传） |
-| [qth-llm-chat](../../../docs/examples/qth-llm-chat/README.md) | **云端大模型对话示例**（HTTPS + JSON，已交叉编译验证） |
 
 ## 相关 skill
 

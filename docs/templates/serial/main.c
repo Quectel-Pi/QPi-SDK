@@ -3,7 +3,7 @@
  *  Quectel M2 (RK3576) 串口通信示例
  * ------------------------------------------------------------
  *  功能: 打开指定 UART，配置波特率（默认 115200），把收到的字节写回同一串口
- *  预期现象: 串口对端收到原样回显，板端终端显示回显字节数
+ *  预期现象: 板端终端实时显示收到的内容，串口对端收到原样回显
  * ============================================================
  *  注意: 指定已启用且未被占用的串口；Ctrl+C 退出时恢复原串口配置
  */
@@ -75,7 +75,10 @@ int main(int argc, char **argv)
     }
     struct sigaction action = { .sa_handler = stop };
     sigemptyset(&action.sa_mask);
-    if (sigaction(SIGINT, &action, NULL) < 0 || sigaction(SIGTERM, &action, NULL) < 0) {
+    struct sigaction ignore_pipe = { .sa_handler = SIG_IGN };
+    sigemptyset(&ignore_pipe.sa_mask);
+    if (sigaction(SIGINT, &action, NULL) < 0 || sigaction(SIGTERM, &action, NULL) < 0 ||
+        sigaction(SIGPIPE, &ignore_pipe, NULL) < 0) {
         perror("sigaction");
         return 1;
     }
@@ -97,9 +100,8 @@ int main(int argc, char **argv)
     if (set_baud(&tio, BAUD_RATE) < 0 || tcsetattr(fd, TCSANOW, &tio) < 0) {
         perror("Configure UART"); close(fd); return 1;
     }
-    printf("Serial demo on %s @ %d baud\n", device, BAUD_RATE);
-    printf("Echoing received data, Ctrl+C to exit...\n");
-    fflush(stdout);
+    fprintf(stderr, "Serial demo on %s @ %d baud\n", device, BAUD_RATE);
+    fprintf(stderr, "Displaying and echoing received data, Ctrl+C to exit...\n");
     int status = 0;
     while (!stopped) {
         struct pollfd wait = { .fd = fd, .events = POLLIN };
@@ -115,12 +117,18 @@ int main(int argc, char **argv)
         char buf[256];
         ssize_t n = read(fd, buf, sizeof(buf));
         if (n > 0) {
+            if (fwrite(buf, 1, (size_t)n, stdout) != (size_t)n || fflush(stdout) == EOF) {
+                if (!stopped) {
+                    perror("Write received data to stdout");
+                    status = 1;
+                }
+                break;
+            }
             if (echo_data(fd, buf, (size_t)n) < 0 && !stopped) {
                 perror("write UART");
                 status = 1;
                 break;
             }
-            if (!stopped) printf("Echoed %zd bytes\n", n);
         } else if (n == 0 || (errno != EAGAIN && errno != EINTR)) {
             if (n == 0) errno = EIO;
             perror("read");

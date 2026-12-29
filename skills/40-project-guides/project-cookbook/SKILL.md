@@ -17,9 +17,9 @@ metadata:
 | 入口 | 可复用内容 | 不能据此承诺 |
 |---|---|---|
 | [hello_demo](../../../projects/hello_demo/Makefile) | 现有 C 应用/Makefile | 外设已验证 |
-| [M2-Linux smoke](../../../docs/examples/m2-linux-smoke/CMakeLists.txt) | Buildroot 应用构建起点 | Debian ABI 可混用或所有硬件通过 |
-| [camera_demo](../../../docs/examples/camera_demo/main.c) | V4L2 流程参考 | 通用彩色采集：当前固定节点/RAW10/单平面，写 P5 包装原始数据，需修正格式与资源错误处理 |
-| [12 个功能模板](../../../docs/templates) | hello/gpio/pwm/i2c/serial/camera/network/nvme/pcie/rtc/sysinfo/thread | camera_demo 是第 13 模板，或生成后可直接安全运行 |
+| [M2-Linux 应用冒烟](../../../docs/m2-linux/commands.md) | 从 Hello 模板生成工程，验证 Buildroot 应用构建 | Debian ABI 可混用或所有硬件通过 |
+| [相机模板](../../../docs/templates/camera/README.md) | V4L2 抓帧，默认 PNG，可选原始 NV12 | 自动识别采集节点，或支持任意摄像头格式 |
+| [12 个功能模板](../../../docs/templates) | hello/gpio/pwm/i2c/serial/camera/network/nvme/pcie/rtc/sysinfo/thread | 生成后可不核实设备、接线和参数直接运行 |
 
 build 下的缓存/二进制不是可信项目源码入口，也不是可复现交付。不要复制模板默认 GPIO、相机节点或未知写盘操作到用户项目。
 

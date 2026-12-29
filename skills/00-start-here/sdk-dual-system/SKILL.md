@@ -87,9 +87,9 @@ buildm2linux fetch [--refresh] # 手动获取/刷新厂商基线
 
 ## 6. 相关文档
 
-- `docs/m2-linux-app-sdk/commands.md`
-- `docs/m2-linux-app-sdk/firmware-build.md`
-- `docs/m2-linux-app-sdk/README.md`
+- [双系统命令及验收](../../../docs/m2-linux/commands.md)
+- [M2-Linux 固件构建](../../../docs/m2-linux/firmware-build.md)
+- [M2-Linux 开发指南](../../../docs/m2-linux/README.md)
 - `tools/VERSION.txt`
 
 ## 相关 skill

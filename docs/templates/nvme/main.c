@@ -8,14 +8,15 @@
  *  注意: 不挂载、不格式化、不写盘；M2 的 PCIe 接口用于 NVMe SSD 或 5G 模组
  */
 
-#include <glob.h>
+#include <dirent.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-static int report(const char *device)
+static int report(const char *dir, const char *name)
 {
     char path[512], model[128];
-    snprintf(path, sizeof(path), "%s/device/model", device);
+    snprintf(path, sizeof(path), "%s/%s/device/model", dir, name);
     FILE *f = fopen(path, "r");
     if (!f) { perror(path); return -1; }
     int readable = fgets(model, sizeof(model), f) != NULL;
@@ -24,9 +25,15 @@ static int report(const char *device)
         fprintf(stderr, "Cannot read NVMe model: %s\n", path);
         return -1;
     }
-    model[strcspn(model, "\r\n")] = '\0';
+    size_t end = strlen(model);
+    while (end && strchr(" \t\r\n", model[end - 1]))
+        model[--end] = '\0';
+    if (!end) {
+        fprintf(stderr, "Empty NVMe model: %s\n", path);
+        return -1;
+    }
 
-    snprintf(path, sizeof(path), "%s/size", device);
+    snprintf(path, sizeof(path), "%s/%s/size", dir, name);
     f = fopen(path, "r");
     if (!f) { perror(path); return -1; }
     unsigned long long sectors;
@@ -37,31 +44,32 @@ static int report(const char *device)
         return -1;
     }
     printf("%s: %s, %.1f GB (%llu 512-byte sectors)\n",
-           strrchr(device, '/') + 1, model, sectors * 512.0 / 1e9, sectors);
+           name, model, sectors * 512.0 / 1e9, sectors);
     return 0;
 }
 
 int main(void)
 {
-    glob_t devices = {0};
-    int rc = glob("/sys/class/block/nvme[0-9]*n[0-9]*", GLOB_ERR, NULL, &devices);
-    if (rc != 0 && rc != GLOB_NOMATCH) {
-        fprintf(stderr, "Cannot enumerate NVMe namespaces (glob error %d)\n", rc);
-        globfree(&devices);
+    const char *block_dir = "/sys/class/block";
+    struct dirent **devices;
+    int count = scandir(block_dir, &devices, NULL, alphasort);
+    if (count < 0) {
+        perror(block_dir);
         return 1;
     }
     int found = 0, failed = 0;
-    for (size_t i = 0; i < devices.gl_pathc; ++i) {
+    for (int i = 0; i < count; ++i) {
         unsigned controller, ns;
         char suffix;
-        const char *name = strrchr(devices.gl_pathv[i], '/') + 1;
-        if (sscanf(name, "nvme%un%u%c", &controller, &ns, &suffix) != 2)
-            continue;
-        ++found;
-        if (report(devices.gl_pathv[i]) < 0)
-            failed = 1;
+        const char *name = devices[i]->d_name;
+        if (sscanf(name, "nvme%un%u%c", &controller, &ns, &suffix) == 2) {
+            ++found;
+            if (report(block_dir, name) < 0)
+                failed = 1;
+        }
+        free(devices[i]);
     }
-    globfree(&devices);
+    free(devices);
     if (!found)
         fprintf(stderr, "No NVMe namespace detected; check device and PCIe enumeration\n");
     return failed || !found;

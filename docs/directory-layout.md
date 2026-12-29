@@ -78,7 +78,7 @@ Debian 与 M2-Linux 的 rootfs、sysroot、应用编译器和输出不能混用�
 | build/m2-linux/logs、build/m2-linux/validation | M2-Linux 日志与主机验证记录，不等于实板通过 |
 | build/debian-cache-backups、build/legacy-cache-backups | 历史本地缓存备份；保留溯源，不复用旧绝对路径 |
 
-用户新项目放 projects；docs/examples 只放已整理的参考实例，docs/templates 是带占位符的模板输入。旧示例源码继续留原位置以保留文档链接；旧缓存可移入 build 的备份区，不删除有价值历史资料。
+应用示例统一从 [模板](templates/README.md) 生成，用户新项目放 [projects](../projects/README.md)。不要直接编译带占位符的模板源码。
 
 ## 五、迁移和清理
 

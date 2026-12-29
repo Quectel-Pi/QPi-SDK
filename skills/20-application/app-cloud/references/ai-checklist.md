@@ -171,7 +171,7 @@ make OPEN \
 | 响应是 OpenAI 兼容结构还是自定义 | 解析失败 |
 | 能否使用 `stream:false` | 流式响应本包无法拼接 |
 
-先问清这五项，再用 [qth-llm-chat](../../../../docs/examples/qth-llm-chat/README.md) 落地。
+先问清这五项，再按 [QTH 接入说明](../SKILL.md) 和厂商提供的接口资料实现。
 凭据只写进板端配置文件，不进源码、不进日志、不在对话中传输。
 
 ## 常见用户误解，需要主动纠正

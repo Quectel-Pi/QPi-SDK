@@ -32,7 +32,7 @@ source build.sh
 
 Debian 的 `buildkernel` 会连续完成内核/DTB与 FIT `boot.img` 生成；M2-Linux 的 `buildm2linux kernel` 也会生成内核、DTB、配套模块和 boot 镜像，但不生成完整固件包。
 
-环境初始化和应用开发使用 `buildenv`、`newapp`、`buildapp`、`buildm2linuxapp`。M2-Linux 另保留少量专用的 rootfs 定制和基线刷新入口，见[双系统命令及验收说明](docs/m2-linux-app-sdk/commands.md)。
+环境初始化和应用开发使用 `buildenv`、`newapp`、`buildapp`、`buildm2linuxapp`。M2-Linux 另保留少量专用的 rootfs 定制和基线刷新入口，见[双系统命令及验收说明](docs/m2-linux/commands.md)。
 
 M2-Linux 完整构建的基线选择是自动的：
 
@@ -58,9 +58,9 @@ M2-Linux 完整构建的基线选择是自动的：
 
 ## 按需阅读
 
-- [双系统命令及验收说明](docs/m2-linux-app-sdk/commands.md)
-- [M2-Linux 固件构建说明](docs/m2-linux-app-sdk/firmware-build.md)
-- [应用 SDK 初始化说明](docs/m2-linux-app-sdk/README.md)
+- [双系统命令及验收说明](docs/m2-linux/commands.md)
+- [M2-Linux 固件构建说明](docs/m2-linux/firmware-build.md)
+- [M2-Linux 开发指南与应用 SDK 初始化](docs/m2-linux/README.md)
 - [目录职责与清理边界](docs/directory-layout.md)
 - [文档和示例索引](docs/README.md)
 - [技能库索引](skills/README.md)

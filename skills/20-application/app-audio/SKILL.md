@@ -24,7 +24,7 @@ metadata:
 
 1. 读用户给定工程和构建文件；检查参考资产是否存在。已有工程优先增量集成，不另造空壳。
 2. 只读确认桌面音频会话和实际 source/sink：`pactl info`、`pactl list short sources`、`pactl list short sinks`。`pa_simple_new()` 的设备参数可用于选择实际 PulseAudio 端点；打开失败应报错，不要静默切到未知默认设备。
-3. 根据需求实现独立的 AudioSource/AudioSink；只录音、回放或本地处理时不加入云 SDK、codec 或会话模块。复用[实时录放工程](../../../docs/examples/audio-record-playback/README.md)前核对其配置、公开接口和副作用；它是本地 I/O 参考，不是通用云端组件。
+3. 根据需求实现独立的 AudioSource/AudioSink；只录音、回放或本地处理时不加入云 SDK、codec 或会话模块。按目标板上已确认的输入和输出端点分别验证采集和播放，再联调。
 4. 只有需求包含云端语音时，按 [app-iot](../app-iot/SKILL.md)确认服务并实现 adapter、所需编码/解码和会话状态。QTH 仅在确认采用且 SDK/API 可用时接入；网络建链与业务 session ready 分别处理。Opus 等格式由实际服务合同决定，不能作为本地音频的必需依赖。
 5. 依 [app-build](../../10-build-deploy/app-build/SKILL.md) 构建，依 [sdk-board-test](../../10-build-deploy/sdk-board-test/SKILL.md) 做有限上板验证。没有目标板/云凭据时只报告已完成层级，不声称端到端通过。
 

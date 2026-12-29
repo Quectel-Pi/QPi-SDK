@@ -46,8 +46,8 @@ sdk-* 负责构建/定制/部署。不要在每份文档重复引脚、设备编
 | 项目 | 当前状态 |
 |---|---|
 | 工程模板 | [docs/templates](../docs/templates) 共 12 个：camera、gpio、hello、i2c、network、nvme、pcie、pwm、rtc、serial、sysinfo、thread；不代表每个外设组合均已实测 |
-| 音频应用 | PI M2 Debian 板载 MIC/扬声器应用需同时读 [app-audio](20-application/app-audio/SKILL.md) 与 [audio](50-hardware-facts/audio/SKILL.md)：PulseAudio-compatible client 路线、移远 NS/AEC adapter 合同和板载硬件事实。[实时录放示例](../docs/examples/audio-record-playback/README.md) 直接采集并低增益播放，不保存录音文件 |
-| 云端连接 | 按 [app-iot](20-application/app-iot/SKILL.md) 选择 MQTT、HTTP(S)、WebSocket 或厂商 SDK；移远 Linux QTH SDK 需联系移远获取，本仓库不提供。大模型/语音组合还需 [demo-design](00-start-here/demo-design/SKILL.md)，Debian 示例状态见 [debian-qth-aichat](../docs/examples/debian-qth-aichat/README.md)。[qth-cloud-demo](../docs/examples/qth-cloud-demo/README.md) 与 [qth-llm-chat](../docs/examples/qth-llm-chat/README.md) 是 SH603ZA OCPU/QTH 示例，不可当作 Debian M2 组件 |
+| 音频应用 | PI M2 Debian 板载 MIC/扬声器应用需同时读 [app-audio](20-application/app-audio/SKILL.md) 与 [audio](50-hardware-facts/audio/SKILL.md)：PulseAudio-compatible client 路线、移远 NS/AEC adapter 合同和板载硬件事实 |
+| 云端连接 | 按 [app-iot](20-application/app-iot/SKILL.md) 选择 MQTT、HTTP(S)、WebSocket 或厂商 SDK；移远 Linux QTH SDK 需联系移远获取，本仓库不提供。大模型/语音组合见 [demo-design](00-start-here/demo-design/SKILL.md)；[app-cloud](20-application/app-cloud/SKILL.md) 仅用于 SH603ZA OCPU/QTH，不作为 Debian M2 组件 |
 | 相机模板 | 支持 NV12/NV12M、单/多平面、有界等待；默认导出 PNG 和元数据，可选原始 NV12。须发现实际节点并验收真实画面，范围见 [app-media](20-application/app-media/SKILL.md)，不含 JPEG/预览/RKNN |
 | 综合项目 | [project-cookbook](40-project-guides/project-cookbook/SKILL.md) 为参考方案，不是六个完整可运行工程 |
 | RKNN / Qt / 媒体插件 | 运行库存在不等于头文件、模型、交叉 SDK 或插件齐全，须逐项确认 |

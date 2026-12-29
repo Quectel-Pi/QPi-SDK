@@ -22,7 +22,7 @@ Debian 13 和 M2-Linux(Buildroot 350V01)不是同一套 rootfs。每次部署按
 
 - M2-Linux 350V01 基线 rootfs 的 `/etc/inittab` 为 BusyBox init，使用 `/etc/init.d/rcS`；没有 systemd，也没有 apt/opkg。
 - 对当前 350V01 基线镜像检查时，未发现独立 `/usr/bin/python3`、`/usr/bin/curl`、`/usr/bin/wget`、`/usr/bin/opkg`、`/usr/bin/systemctl` 常规可执行文件；检查发现 `/usr/bin/strace` 和 `gst-launch-1.0`。这只描述本次核查的基线，不保证定制镜像相同。
-- Buildroot SDK 发布版在主机侧验证过 GCC 13.3、glibc 2.41、CMake/Ninja、Meson、Autotools/Libtool，以及常规 C/C++ 动态/静态链接；安装用法见 [M2-Linux 应用 SDK](../../../docs/m2-linux-app-sdk/README.md)。这不表示同名 runtime 安装在板端。
+- Buildroot SDK 发布版在主机侧验证过 GCC 13.3、glibc 2.41、CMake/Ninja、Meson、Autotools/Libtool，以及常规 C/C++ 动态/静态链接；安装用法见 [M2-Linux 应用 SDK](../../../docs/m2-linux/README.md)。这不表示同名 runtime 安装在板端。
 - BusyBox 可能把 applet 编入单个 `busybox` 可执行文件，即使 `/usr/bin/<命令>` 不存在也可能可以 `busybox <applet>`。先用板端 `busybox --list` 和 `busybox <applet> --help` 验证，不能把“无独立二进制”说成“功能绝对不存在”。
 
 ## 3. 部署前检查

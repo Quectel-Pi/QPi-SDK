@@ -2,27 +2,45 @@
  * ============================================================
  *  Quectel M2 (RK3576) PCIe 设备枚举示例
  * ------------------------------------------------------------
- *  功能: 从 sysfs 枚举 PCIe 设备地址，详细模式显示厂商 ID、设备 ID、类别和链路速率
+ *  功能: 从 sysfs 枚举 PCI 总线设备（含桥），详细模式显示 ID、类别和可用的 PCIe 链路速率
  *  预期现象: 打印设备列表，未枚举到设备时给出提示
  * ============================================================
  *  注意: 枚举成功不代表功能可用；M2 的 PCIe 接口用于 5G 模组或 NVMe SSD
  */
 
 #include <dirent.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define DETAIL {{DETAIL_SELECT}}   /* 0=detail 1=brief */
 
-static void read_file(const char *path, char *out, size_t size)
+static int print_attr(const char *dir, const char *name, const char *attr,
+                      const char *label, int optional)
 {
+    char path[512], value[256];
+    snprintf(path, sizeof(path), "%s/%s/%s", dir, name, attr);
     FILE *fp = fopen(path, "r");
-    if (!fp) { snprintf(out, size, "?"); return; }
-    if (!fgets(out, size, fp)) snprintf(out, size, "?");
-    fclose(fp);
-    size_t n = strlen(out);
-    while (n && (out[n-1] == '\n' || out[n-1] == '\r')) out[--n] = '\0';
+    if (!fp) {
+        if (optional && errno == ENOENT) {
+            printf("  %-7s: ?\n", label);
+            return 0;
+        }
+        perror(path);
+    } else {
+        int readable = fgets(value, sizeof(value), fp) != NULL;
+        fclose(fp);
+        if (readable) {
+            value[strcspn(value, "\r\n")] = '\0';
+            if (*value) {
+                printf("  %-7s: %s\n", label, value);
+                return 0;
+            }
+        }
+        fprintf(stderr, "Cannot read PCI attribute: %s\n", path);
+    }
+    return 1;
 }
 
 int main(void)
@@ -30,35 +48,26 @@ int main(void)
     const char *dev_dir = "/sys/bus/pci/devices";
     struct dirent **list;
     int n = scandir(dev_dir, &list, NULL, alphasort);
-    if (n < 0) { perror("scandir"); return 1; }
+    if (n < 0) { perror(dev_dir); return 1; }
 
-    printf("PCIe devices under %s:\n", dev_dir);
-    int found = 0;
+    printf("PCI devices (including bridges) under %s:\n", dev_dir);
+    int found = 0, failed = 0;
     for (int i = 0; i < n; i++) {
         if (list[i]->d_name[0] == '.') { free(list[i]); continue; }
         found = 1;
         printf("\n[%s]\n", list[i]->d_name);
         if (DETAIL == 0) {
-            char buf[256], path[512];
-            snprintf(path, sizeof(path), "%s/%s/vendor", dev_dir, list[i]->d_name);
-            read_file(path, buf, sizeof(buf));
-            printf("  vendor : %s\n", buf);
-            snprintf(path, sizeof(path), "%s/%s/device", dev_dir, list[i]->d_name);
-            read_file(path, buf, sizeof(buf));
-            printf("  device : %s\n", buf);
-            snprintf(path, sizeof(path), "%s/%s/class", dev_dir, list[i]->d_name);
-            read_file(path, buf, sizeof(buf));
-            printf("  class  : %s\n", buf);
-            /* 链路速率 (PCIe 3.0 x1 -> 8GT/s) */
-            snprintf(path, sizeof(path), "%s/%s/current_link_speed", dev_dir, list[i]->d_name);
-            read_file(path, buf, sizeof(buf));
-            printf("  link   : %s\n", buf);
+            const char *name = list[i]->d_name;
+            failed |= print_attr(dev_dir, name, "vendor", "vendor", 0);
+            failed |= print_attr(dev_dir, name, "device", "device", 0);
+            failed |= print_attr(dev_dir, name, "class", "class", 0);
+            failed |= print_attr(dev_dir, name, "current_link_speed", "link", 1);
         }
         free(list[i]);
     }
     free(list);
     if (!found) printf("  (无 PCIe 设备, 请检查是否插入 5G 模组或 NVMe SSD)\n");
 
-    printf("\nDone!\n");
-    return 0;
+    if (!failed) printf("\nDone!\n");
+    return failed;
 }

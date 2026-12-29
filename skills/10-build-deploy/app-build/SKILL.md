@@ -33,11 +33,11 @@ metadata:
 
 ## 2. 模板：真实是 12 个
 
-[模板目录](../../../docs/templates) 当前有 hello、gpio、pwm、i2c、serial、camera、network、nvme、pcie、rtc、sysinfo、thread；camera_demo 是示例工程，**不是第 13 个模板**。
+[模板目录](../../../docs/templates) 当前有 hello、gpio、pwm、i2c、serial、camera、network、nvme、pcie、rtc、sysinfo、thread，共 12 个模板。
 
-在 SDK 根目录初始化 Debian 环境后，newapp mydemo hello 会创建 projects/mydemo，再用 buildapp 指向该目录；生成工程的 README.md 随模板复制并替换为实际项目名，部署与各模板说明见 [Demo 使用指南](../../../docs/templates/README.md)。docs/examples 只放已整理的参考实例。旧示例工程不会自动搬动，仍可用原路径编译。新建前检查目标未存在；工具依赖也先确认。不得直接编带占位符的模板目录。
+在 SDK 根目录初始化 Debian 环境后，`newapp mydemo hello` 会创建 `projects/mydemo`，再用 `buildapp` 指向该目录；生成工程的 README 随模板复制并替换为实际项目名，部署与各模板说明见 [Demo 使用指南](../../../docs/templates/README.md)。新建前检查目标未存在，先核实工具依赖。不得直接编译带占位符的模板目录。
 
-模板仅是起点，不代表每种接线和模式均已上板验证。GPIO 需显式指定已核实的 gpiochip 和行偏移；camera 必须指定实际采集节点，默认输出 PNG，可选原始 NV12，构建需要 Debian sysroot 中的 libpng 和 libswscale 开发文件；旧 camera_demo 仍是 RAW10/P5 参考。PWM 默认定位板载 LED，RTC 默认只读，NVMe 模板不挂载或写盘。首次安全冒烟可选 [hello_demo](../../../projects/hello_demo/Makefile) 或 [M2-Linux smoke](../../../docs/examples/m2-linux-smoke/CMakeLists.txt)。
+模板仅是起点，不代表每种接线和模式均已上板验证。GPIO 需显式指定已核实的 gpiochip 和行偏移；[相机模板](../../../docs/templates/camera/README.md) 必须指定实际采集节点，默认输出 PNG，可选原始 NV12，构建需要 Debian sysroot 中的 libpng 和 libswscale 开发文件。PWM 默认定位板载 LED，RTC 默认只读，NVMe 模板不挂载或写盘。首次冒烟使用 [Hello 模板](../../../docs/templates/hello/README.md)，M2-Linux 按 [应用编译说明](../../../docs/m2-linux/commands.md) 使用独立工具链。
 
 组合工程复用模板前还要审查超时、取消、错误传播和资源释放。I2C 默认不发事务，只有提供已确认的总线、地址和寄存器才单次读取；UART 和 TCP 默认不选择物理设备或远端地址。相机帧采集与画质分开验收。禁止默认扫描内部总线、驱动执行器或将失败计为成功。
 

@@ -21,7 +21,8 @@ Linux 旧参数 `all` 等价于 `rootfs`，**不是重新编译内核**。Linux 
 ```bash
 bash tools/setup-m2-linux-sdk.sh /实际位置/aarch64-buildroot-linux-gnu_sdk-buildroot.tar.gz
 source build.sh
-buildm2linuxapp docs/examples/m2-linux-smoke
+newapp m2_linux_smoke hello
+buildm2linuxapp projects/m2_linux_smoke
 file build/m2-linux/app_demo/m2_linux_smoke
 ```
 
@@ -35,7 +36,7 @@ adb shell chmod +x /tmp/m2_linux_smoke
 adb shell /tmp/m2_linux_smoke
 ```
 
-预期输出 `M2-Linux Buildroot application SDK smoke test`，`Machine: aarch64`。
+预期打印生成工程时设置的问候语、`Machine : aarch64`、`Project : m2_linux_smoke` 和 `Done!`。
 
 ## 第二类：Linux 内核、设备树、menuconfig
 

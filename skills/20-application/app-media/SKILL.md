@@ -100,7 +100,6 @@ buildapp projects/my_camera
 
 实际记录格式/plane/stride、返回码和元数据，用图像工具解码并查看 PNG；不把非空文件或退出 0 当成画面正常。NM12 使用 `--format nv12m`；不支持的布局明确失败。排查 3A 时先确认目标镜像的服务名称；Debian 样板为 `rkaiq_3A.service`，除 `systemctl status` 外，还须用 `journalctl -b -u rkaiq_3A.service` 核对当前传感器的 IQ 文件和采集时引擎启停日志。
 
-[旧 camera_demo](../../../docs/examples/camera_demo/main.c)仍为 RAW10/单平面/P5 参考，与更新后的模板不同；不得据其文件名直接宣称彩色照片正常，也不要把旧程序原样作为 ISP 模块接入。
 
 ## 5. 音频
 

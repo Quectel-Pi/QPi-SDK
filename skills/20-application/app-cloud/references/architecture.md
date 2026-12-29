@@ -23,7 +23,7 @@
 QTH SDK 提供的是**设备到移远云平台的通道**，不提供大模型能力，也不会因申请 PK/PS 自动开通大模型服务。要实现对话，平台侧还必须提供并配置模型服务、API、鉴权和数据协议。`CONFIG_CLOUD_ENABLE_AICHAT` 是预留的"云端 AI 对话"模块，**当前包没有实现**（详见主 skill 第 8 节）。
 
 > 但**文本对话可以自己做**：包内有 HTTPS + cJSON，直接调 OpenAI 兼容接口即可，
-> 见主 skill 第 7 节与 [qth-llm-chat 示例](../../../../docs/examples/qth-llm-chat/README.md)。
+> 见 [QTH 接入说明](../SKILL.md) 第 7 节。
 
 ## 三种"云端大模型"场景，对应三种做法
 

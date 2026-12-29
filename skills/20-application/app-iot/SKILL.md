@@ -36,8 +36,7 @@ PI M2 Debian 云端大模型或语音对话未指定服务商时，可先推荐�
 
 | 资产 | 目标 profile | 可复用能力 | 证据级别 / 不覆盖 |
 |---|---|---|---|
-| [qth-cloud-demo](../../../docs/examples/qth-cloud-demo/README.md) | SH603ZA OCPU/QTH | QTH 设备初始化、DMP 上线、透传上报示例 | 模组包专用；README 标注实板连云未验证；不可当作 Debian Linux 组件 |
-| [qth-llm-chat](../../../docs/examples/qth-llm-chat/README.md) | SH603ZA OCPU/QTH | QTH HTTPS + JSON 文本请求响应示例 | 仅文本 API；真实接口对话未验证；不可当作实时语音或 Debian 通用 HTTPS transport |
+| [SH603ZA OCPU/QTH 接入指导](../app-cloud/SKILL.md) | SH603ZA OCPU/QTH | 设备初始化、DMP 上线、透传及文本 API 的集成指导 | 不作为 PI M2 Linux 组件；SDK 和适用例程向厂商获取 |
 | 移远 Linux QTH SDK | 由厂商包确定 | 可联系移远或 FAE 获取资料，按实际 SDK/API 实现适配 | 仓库不提供；先核实服务能力、许可、头文件与库版本匹配、ABI 和依赖；不得假定用户已有 SDK 或提交凭据 |
 | MQTT / 通用 HTTP(S) / 通用 WebSocket client | PI M2 Linux | **目前没有本仓库可直接链接的通用云传输模块** | 按具体项目核实 SDK/rootfs 依赖及许可证，再实现或选择获准客户端；不因常见而假定 libcurl/Mosquitto/WebSocket 库已安装 |
 

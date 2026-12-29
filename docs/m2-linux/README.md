@@ -1,7 +1,8 @@
-# M2-Linux（Buildroot）应用 SDK
+# M2-Linux（Buildroot）开发指南
 
-本目录说明如何在当前 QPi-SDK 中为 **M2-Linux / Buildroot** 编译上层 C/C++ 应用。三类入口和验收步骤集中在 [双系统命令说明](commands.md)。
-它与现有 **M2-Debian** 工具链并行存在，不切换或替代 Debian 默认流程。
+本页介绍如何为 **M2-Linux / Buildroot** 安装应用 SDK、编译并部署 C/C++ 应用。
+操作命令和验收步骤见 [双系统命令说明](commands.md)，内核、rootfs 和整包构建见 [固件构建指南](firmware-build.md)。
+M2-Linux 使用独立工具链，不替代 Debian 默认流程。
 
 ## 获取 Buildroot 应用 SDK
 
@@ -39,19 +40,19 @@ bash tools/setup-m2-linux-sdk.sh /path/to/aarch64-buildroot-linux-gnu_sdk-buildr
 
 ```bash
 source build.sh
-buildm2linuxapp docs/examples/m2-linux-smoke
+newapp m2_linux_smoke hello
+buildm2linuxapp projects/m2_linux_smoke
 ```
 
 等价的独立入口：
 
 ```bash
-bash tools/build-m2-linux-app.sh projects/hello_demo
+bash tools/build-m2-linux-app.sh projects/m2_linux_smoke
 ```
 
 CMake 项目的中间缓存保存在 SDK `build/m2-linux/` 下的隐藏目录；所有 M2-Linux
-demo 最终产物统一平铺输出到 `build/m2-linux/app_demo/`。新增示例
-`docs/examples/m2-linux-smoke/` 可用于验证 CMake 工具链；本仓库的
-`projects/hello_demo/Makefile` 也通过 `buildm2linuxapp` 输出到同一目录，不会覆盖 Debian 产物。
+应用最终产物默认平铺输出到 `build/m2-linux/app_demo/`。从 `hello` 模板生成的
+`m2_linux_smoke` 可用于验证 CMake 工具链，不会覆盖 Debian 产物。
 
 新建的应用可继续复用 `docs/templates/` 中的通用 C/C++ 模板。Makefile 项目需提供
 `OUT_DIR` 变量，并将可执行文件输出到 `$(OUT_DIR)`；默认值应保持为 `.`，这样 Debian 既有构建输出行为不变。

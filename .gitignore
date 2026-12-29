@@ -22,8 +22,6 @@ __pycache__/
 
 # 构建产物
 /build/
-docs/examples/**/build/
-docs/examples/**/build-m2-linux/
 projects/**/build/
 projects/**/build-m2-linux/
 projects/**/*.o
@@ -49,16 +47,6 @@ kernel/.built-in*
 kernel/out/
 /kernel/scripts/kconfig/mconf
 /kernel/scripts/kconfig/mconf-cfg
-
-# 示例编译产物
-docs/examples/**/hello
-docs/examples/**/*.o
-docs/examples/**/*.ko
-docs/examples/**/*.cmd
-docs/examples/**/*.mod
-docs/examples/**/*.mod.c
-docs/examples/**/modules.order
-docs/examples/**/Module.symvers
 
 # 大文件 (rootfs 镜像等, 用脚本生成)
 prebuilds/base_image/rootfs.img

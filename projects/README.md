@@ -7,6 +7,6 @@
 - Debian CMake 缓存和产物由 buildapp 放到 build/debian/apps/工程名-路径摘要。
 - Makefile 工程遵守自己的输出规则；新增工程应优先支持独立输出目录，不擅自给第三方工程强加 OUT_DIR。
 - M2-Linux 构建使用 buildm2linuxapp，不复用 Debian 缓存。
-- 已整理参考实例放 docs/examples，带占位符模板放 docs/templates。
+- 应用示例从 [模板](../docs/templates/README.md) 生成后放在本目录。
 
 详见 [目录规范](../docs/directory-layout.md) 和 [应用开发技能](../skills/10-build-deploy/app-build/SKILL.md)。
